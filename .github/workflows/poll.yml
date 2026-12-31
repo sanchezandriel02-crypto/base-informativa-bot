@@ -1,27 +1,37 @@
-# Base Informativa — revisión cada 15 minutos (gratis, GitHub Actions)
+# Base Informativa — revisión cada 5 minutos (gratis, GitHub Actions)
 #
-# Qué hace: cada 15 minutos revisa las fuentes oficiales, publica lo nuevo
+# Qué hace: cada 5 minutos revisa las fuentes oficiales, publica lo nuevo
 # en Discord y guarda lo ya publicado (data/seen.json y
 # data/seen-flights.json) haciendo commit al repo. La primera ejecución
 # publica el backfill del 28-12-2026 en adelante (ver BACKFILL-2026-12-31.md).
 #
+# Intervalo: 5 minutos es lo más rápido que permite GitHub Actions (su cron
+# tiene un mínimo de 5 minutos entre ejecuciones programadas). Para revisar
+# cada 1 minuto haría falta correr el bot en un VPS en vez de en Actions.
+# Si una ejecución tarda más de 5 minutos, GitHub encola la siguiente
+# (concurrency con cancel-in-progress: false); no se solapan.
+#
 # Coste: 0. Repositorio PÚBLICO recomendado: las Actions son gratis e
 # ilimitadas en repos públicos. En repo PRIVADO el plan gratis da 2.000
-# minutos/mes y 96 ejecuciones/día x ~1,5 min superan ese límite: si el repo
-# es privado, cambia el cron a '0 * * * *' (cada hora).
+# minutos/mes y 288 ejecuciones/día superan ese límite: si el repo es
+# privado, cambia el cron a '0 * * * *' (cada hora).
 # El cron solo corre en la rama por defecto (main) y puede retrasarse unos
 # minutos cuando GitHub tiene carga; es normal.
-name: Base Informativa — revisión cada 15 minutos
+name: Base Informativa — revisión cada 5 minutos
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:
       backfill:
         description: 'Backfill manual: publicar hasta N recientes por fuente desde 2026-12-28 (0 = solo lo nuevo)'
         required: false
         default: '0'
+      manual_flights:
+        description: 'Avistamientos manuales de aviones militares (JSON): [{"type":"K35R","callsign":"MCF","registration":"63-8888","hex":"","altFt":28000,"speedKt":280,"track":287,"lat":21.36,"lon":-74.63,"distNm":46,"source":"FlightRadar24"}]. Se publican como embeds en #vuelos-militares, sin tocar el anti-duplicados automático.'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -58,9 +68,8 @@ jobs:
       # variable del repo CHANNEL_ATAQUES. Mientras esté vacío, los ataques
       # caen en su canal de origen para no perderse).
       CHANNEL_ATAQUES: ${{ vars.CHANNEL_ATAQUES || '' }}
-      OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
-      OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
-      POLL_INTERVAL_MINUTES: 15
+      MANUAL_FLIGHTS: ${{ inputs.manual_flights || '' }}
+      POLL_INTERVAL_MINUTES: 5
       MAX_ITEMS_PER_SOURCE: 5
     steps:
       - name: Descargar el código
