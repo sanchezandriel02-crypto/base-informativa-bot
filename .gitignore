@@ -1,0 +1,7 @@
+node_modules/
+.env
+*.log
+# IMPORTANTE: data/seen.json NO se ignora a propósito.
+# El hosting gratuito con GitHub Actions persiste ahí lo ya publicado
+# (solo URLs públicas) haciendo commit al repo en cada ciclo.
+# Si se ignorara, el bot republicaría todo en cada ejecución.
