@@ -1,0 +1,93 @@
+# Base Informativa — revisión cada 15 minutos (gratis, GitHub Actions)
+#
+# Qué hace: cada 15 minutos revisa las fuentes oficiales, publica lo nuevo
+# en Discord y guarda lo ya publicado (data/seen.json y
+# data/seen-flights.json) haciendo commit al repo. La primera ejecución
+# publica el backfill del 28-12-2026 en adelante (ver BACKFILL-2026-12-31.md).
+#
+# Coste: 0. Repositorio PÚBLICO recomendado: las Actions son gratis e
+# ilimitadas en repos públicos. En repo PRIVADO el plan gratis da 2.000
+# minutos/mes y 96 ejecuciones/día x ~1,5 min superan ese límite: si el repo
+# es privado, cambia el cron a '0 * * * *' (cada hora).
+# El cron solo corre en la rama por defecto (main) y puede retrasarse unos
+# minutos cuando GitHub tiene carga; es normal.
+name: Base Informativa — revisión cada 15 minutos
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: 'Backfill manual: publicar hasta N recientes por fuente desde 2026-12-28 (0 = solo lo nuevo)'
+        required: false
+        default: '0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: base-informativa
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    env:
+      DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+      GUILD_ID: ${{ vars.GUILD_ID || '1588122568072761396' }}
+      CHANNEL_COMUNICADOS_CUBA: ${{ vars.CHANNEL_COMUNICADOS_CUBA || '1588130336548593774' }}
+      CHANNEL_EEUU_CUBA: ${{ vars.CHANNEL_EEUU_CUBA || '1588130366814814358' }}
+      CHANNEL_PRENSA: ${{ vars.CHANNEL_PRENSA || '1588130396699369663' }}
+      CHANNEL_ALERTAS: ${{ vars.CHANNEL_ALERTAS || '1588130426994819083' }}
+      CHANNEL_VUELOS_MILITARES: ${{ vars.CHANNEL_VUELOS_MILITARES || '' }}
+      OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
+      OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
+      POLL_INTERVAL_MINUTES: 15
+      MAX_ITEMS_PER_SOURCE: 5
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci --omit=dev
+
+      - name: Revisar fuentes y publicar
+        run: |
+          if [ "${{ github.event.inputs.backfill }}" != "" ] && [ "${{ github.event.inputs.backfill }}" != "0" ]; then
+            echo "Backfill manual: ${{ github.event.inputs.backfill }} por fuente desde 2026-12-28"
+            node src/index.js --once --backfill "${{ github.event.inputs.backfill }}" --since 2026-12-28
+          elif [ ! -s data/seen.json ]; then
+            echo "Primera ejecución: backfill desde 2026-12-28 (hasta 150 por fuente)"
+            node src/index.js --once --backfill 150 --since 2026-12-28
+          else
+            node src/index.js --once
+          fi
+
+      - name: Guardar lo visto (commit)
+        run: |
+          git config user.name "Base Informativa Bot"
+          git config user.email "base-informativa-bot@users.noreply.github.com"
+          # Heartbeat diario: GitHub desactiva los workflows programados en
+          # repos sin actividad 60 días; este archivo cambia una vez al día
+          # y mantiene el repo activo aunque no haya noticias nuevas.
+          TODAY=$(date -u +%F)
+          if [ ! -f data/last-run.json ] || ! grep -q "\"date\": \"$TODAY\"" data/last-run.json; then
+            printf '{\n  "date": "%s",\n  "lastRun": "%s",\n  "note": "Heartbeat diario: mantiene activo el workflow programado."\n}\n' "$TODAY" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > data/last-run.json
+          fi
+          [ -f data/seen.json ] && git add data/seen.json
+          [ -f data/seen-flights.json ] && git add data/seen-flights.json
+          [ -f data/last-run.json ] && git add data/last-run.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios que guardar."
+          else
+            git commit -m "Bot: actualizar vistos $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git pull --rebase origin "${{ github.ref_name }}" || true
+            git push
+          fi
