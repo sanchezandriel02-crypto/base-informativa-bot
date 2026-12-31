@@ -22,9 +22,20 @@
    "RFR",
    "RRR",
    "CTM",
-   "BAF"
+   "BAF",
+   "MCF",
+   "FORTE",
+   "COBRA",
+   "QUID",
+   "DRAGON",
+   "IRON",
+   "JAKE",
+   "POLO",
+   "NATO",
+   "BLUE",
+   "VADER"
   ],
-  "callsignNote": "Prefijos de indicativo militar (principalmente EEUU y aliados): RCH = Air Mobility Command, CNV = Marina EEUU, PAT = Ejército EEUU, SAM/SPAR = misiones especiales, JOSA = transporte operativo conjunto, VV = Marina EEUU, RFR/RRR = RAF, CTM = Fuerza Aérea francesa, BAF = Fuerza Aérea belga. Editar la lista si hace falta: un avión militar con indicativo civil o sin indicativo no se detecta.",
+  "callsignNote": "Prefijos de indicativo militar (principalmente EEUU y aliados): RCH = Air Mobility Command, CNV = Marina EEUU, PAT = Ejército EEUU, SAM/SPAR = misiones especiales, JOSA = transporte operativo conjunto, VV = Marina EEUU, RFR/RRR = RAF, CTM = Fuerza Aérea francesa, BAF = Fuerza Aérea belga, MCF = cisternas KC-135 de la Fuerza Aérea de EEUU (añadido el 2026-12-31 tras verificar el KC-135R 63-8888 con indicativo MCF cerca de Cuba). Palabras tácticas de unidades concretas: FORTE = RQ-4 Global Hawk, COBRA = RC-135 Rivet Joint, QUID = KC-135, DRAGON = U-2, IRON = E-6B Mercury, JAKE/POLO = P-8A Poseidon, NATO = E-3 AWACS, BLUE = KC-46, VADER = E-4B. Editar la lista si hace falta: un avión militar con indicativo civil o sin indicativo no se detecta.",
   "alertOnceHours": 24,
   "notes": "Fuente OpenSky Network (gratis). Sin credenciales funciona (anónimo), pero en GitHub Actions la IP es compartida y la cuota anónima puede agotarse: recomendado crear la cuenta gratuita de OpenSky y poner OPENSKY_CLIENT_ID/OPENSKY_CLIENT_SECRET como secretos. FlightRadar24 no tiene API gratuita; ADS-B Exchange no tiene plan gratuito (Community 10 USD/mes); por eso no se usan. El endpoint de metadatos de OpenSky ya no existe (410 Gone), así que el tipo de aeronave no se conoce desde la API: el aviso lleva el enlace de seguimiento. Solo se ven los aviones que transmiten ADS-B."
  },
