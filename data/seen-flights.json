@@ -1,1 +1,38 @@
-{}
+{
+  "ae2709": {
+    "status": "in-zone",
+    "firstSeen": 1798726936469,
+    "lastSeen": 1798726936469,
+    "goneAt": null,
+    "missedCycles": 0,
+    "callsign": "C2311",
+    "registration": "2311",
+    "type": "CN35",
+    "model": "Tipo CN35",
+    "lat": 25.285127,
+    "lon": -80.528541,
+    "altFt": 1875,
+    "speedKt": 162,
+    "track": 334,
+    "distNm": 135.2,
+    "source": "adsb.lol"
+  },
+  "ae2689": {
+    "status": "in-zone",
+    "firstSeen": 1798726936469,
+    "lastSeen": 1798726936469,
+    "goneAt": null,
+    "missedCycles": 0,
+    "callsign": "C6551",
+    "registration": "6551",
+    "type": "AS65",
+    "model": "Tipo AS65",
+    "lat": 25.808887,
+    "lon": -80.119974,
+    "altFt": 125,
+    "speedKt": 76,
+    "track": 188,
+    "distNm": 172.3,
+    "source": "adsb.lol"
+  }
+}
