@@ -1,10 +1,10 @@
 {
   "ae2709": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798726936469,
     "lastSeen": 1798726936469,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "C2311",
     "registration": "2311",
     "type": "CN35",
@@ -18,11 +18,11 @@
     "source": "adsb.lol"
   },
   "ae2689": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798726936469,
     "lastSeen": 1798726936469,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "C6551",
     "registration": "6551",
     "type": "AS65",
