@@ -36,11 +36,11 @@
     "source": "adsb.lol"
   },
   "ae06e5": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798745321234,
     "lastSeen": 1798745321234,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "GTMO845",
     "registration": "163845",
     "type": "BE20",
@@ -54,11 +54,11 @@
     "source": "adsb.lol"
   },
   "ae26a8": {
-    "status": "gone-pending",
+    "status": "gone",
     "firstSeen": 1798742704616,
     "lastSeen": 1798742704616,
-    "goneAt": null,
-    "missedCycles": 1,
+    "goneAt": 1798747716254,
+    "missedCycles": 2,
     "callsign": "",
     "registration": "6582",
     "type": "AS65",
