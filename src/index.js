@@ -7,11 +7,12 @@
 //   node src/index.js --once                -> un solo ciclo real y sale
 //   node src/index.js --backfill 3          -> en la primera ejecución, publica hasta 3 recientes por fuente (luego sigue normal)
 //   node src/index.js --backfill 150 --since 2026-12-28 -> backfill del 28-12-2026 en adelante (solo ítems con fecha en esa ventana)
+//   node src/index.js --once --republish presidencia-cuba,minrex,granma --since 2026-12-28 -> republicar UNA VEZ los ítems ya vistos de esas fuentes en su canal de origen (sin copiar a #ataques-militares ni #alertas, que ya los tienen)
 const fs = require('fs');
 const path = require('path');
 const { Client, GatewayIntentBits } = require('discord.js');
 const { fetchSource, fetchSitemap, fetchArticleText, SHORT_BODY_CHARS, MIN_BODY_CHARS } = require('./poller');
-const { passesFilter, isUrgent, isAttack } = require('./filter');
+const { passesFilter, isUrgent, isRealAttack, isBroadAttack } = require('./filter');
 const store = require('./store');
 const { checkFlights, loadFlightSeen, saveFlightSeen, pruneFlightSeen, modelName, distToCoastNm } = require('./flights');
 const { postItem, postFlight, buildMessageParts, renderFlight, CHANNEL_LABELS, sleep } = require('./poster');
@@ -49,6 +50,7 @@ const ENV_KEYS = [
   'MAX_ITEMS_PER_SOURCE',
   'DRY_RUN',
   'MANUAL_FLIGHTS',
+  'REPUBLISH_SOURCES',
 ];
 function loadEnv() {
   const env = {};
@@ -67,7 +69,7 @@ function loadEnv() {
 }
 
 function parseArgs(argv) {
-  const a = { dryRun: false, once: false, limit: null, backfill: null, since: null, sinceDate: null, help: false };
+  const a = { dryRun: false, once: false, limit: null, backfill: null, since: null, sinceDate: null, republish: null, help: false };
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
     if (v === '--dry-run') a.dryRun = true;
@@ -75,6 +77,7 @@ function parseArgs(argv) {
     else if (v === '--limit') a.limit = parseInt(argv[++i], 10) || null;
     else if (v === '--backfill') a.backfill = parseInt(argv[++i], 10) || null;
     else if (v === '--since') a.since = argv[++i] || null;
+    else if (v === '--republish') a.republish = argv[++i] || null;
     else if (v === '--help' || v === '-h') a.help = true;
   }
   if (process.env.DRY_RUN === 'true') a.dryRun = true;
@@ -150,23 +153,28 @@ async function ensureBodies(items, logFn) {
   return { ready, review };
 }
 
-// Canal de destino de un ítem: los ataques militares van a
-// #ataques-militares como canal principal (los urgentes se copian además a
-// #alertas, como siempre). Si el canal de ataques aún no está configurado
-// (CHANNEL_ATAQUES vacío), el ítem cae en su canal de origen para no perderse.
-function resolveDestination(env, source, item, keywords, logFn) {
-  const attack = isAttack(item, keywords);
-  if (!attack) return { key: source.channel, id: channelIdFor(env, source.channel), attack: false };
+// Destinos de un ítem (DOBLE RUTA): SIEMPRE su canal de origen y, SOLO si
+// es una agresión militar física real (isRealAttack, definición estrecha
+// por el titular), ADEMÁS una copia en #ataques-militares. Antes el ataque
+// SUSTITUÍA al canal de origen: por eso 6 canales quedaron vacíos en el
+// backfill 28-31 dic 2026 (todo lo de Presidencia, Granma, Cubadebate,
+// Casa Blanca y SOUTHCOM/DVIDS que hablaba del ataque se fue solo a
+// #ataques-militares y nunca llegó a su canal).
+function resolveDestinations(env, source, item, keywords, logFn) {
+  const dests = [{ key: source.channel, id: channelIdFor(env, source.channel), realAttack: false }];
+  if (!isRealAttack(item, keywords)) return dests;
   const attackId = channelIdFor(env, 'ataques-militares');
   if (!attackId) {
-    logFn(`  · Ataque sin canal configurado (CHANNEL_ATAQUES vacío): "${item.title}" va a #${CHANNEL_LABELS[source.channel] || source.channel} hasta que se cree #ataques-militares.`);
-    return { key: source.channel, id: channelIdFor(env, source.channel), attack: true };
+    logFn(`  · Ataque real sin canal configurado (CHANNEL_ATAQUES vacío): "${item.title}" va solo a #${CHANNEL_LABELS[source.channel] || source.channel} hasta que se cree #ataques-militares.`);
+    return dests;
   }
-  return { key: 'ataques-militares', id: attackId, attack: true };
+  dests.push({ key: 'ataques-militares', id: attackId, realAttack: true });
+  return dests;
 }
 
 async function pollCycle({ cfg, env, args, client, seen }) {
   const maxPerSource = parseInt(env.MAX_ITEMS_PER_SOURCE || '5', 10);
+  const republishIds = args.republishIds || new Set();
   const results = [];
   for (const source of cfg.sources) {
     if (!source.enabled) { log(`  · ${source.name}: desactivada en sources.json, se salta`); continue; }
@@ -184,7 +192,12 @@ async function pollCycle({ cfg, env, args, client, seen }) {
     for (const item of sorted) {
       const key = store.keyOf(item);
       if (!key) continue;
-      if (seen[key]) continue; // ya publicado
+      // Republicación única: para las fuentes de la lista, los ítems ya
+      // vistos vuelven a entrar (para publicarlos en su canal de origen,
+      // donde nunca llegaron porque se desviaron a #ataques-militares); las
+      // demás fuentes siguen saltando lo visto, como siempre.
+      const republished = republishIds.has(source.id) && !!seen[key];
+      if (seen[key] && !republished) continue; // ya publicado
       // Ventana de backfill: con --since solo pasan los ítems con fecha
       // dentro de la ventana; sin fecha no se puede comprobar y se descartan.
       if (args.sinceDate) {
@@ -193,7 +206,7 @@ async function pollCycle({ cfg, env, args, client, seen }) {
       }
       const f = passesFilter(item, source, cfg.keywords);
       if (!f.pass) continue;
-      kept.push({ item, key, urgent: isUrgent(item, cfg.keywords) });
+      kept.push({ item, key, urgent: isUrgent(item, cfg.keywords), republished });
     }
     results.push({ source, fetched: items.length, kept, error: null });
   }
@@ -241,10 +254,15 @@ async function main() {
     console.log('  --limit N   En dry-run, muestra hasta N ítems por fuente.');
     console.log('  --backfill N En la primera ejecución real, publica hasta N recientes por fuente.');
     console.log('  --since F   Solo ítems con fecha >= F (AAAA-MM-DD). Para backfills con fecha.');
+    console.log('  --republish a,b  Republicar UNA VEZ los ítems ya vistos de esas fuentes (ids');
+    console.log('              de config/sources.json) en su canal de origen. Sin copiar a');
+    console.log('              #ataques-militares ni #alertas (esas copias ya existen de la');
+    console.log('              publicación original). Usar con --since 2026-12-28 y --backfill 150.');
     console.log('Formato de publicación: texto completo de la noticia escrito en el canal');
     console.log('(embed de solo texto, sin enlaces visibles) + botón «Verificar» que abre');
-    console.log('la fuente original. Los ataques militares van a #ataques-militares');
-    console.log('(CHANNEL_ATAQUES); los urgentes se copian además a #alertas.');
+    console.log('la fuente original. Cada ítem va a SU canal de origen; solo los ataques');
+    console.log('reales llevan ADEMÁS una copia en #ataques-militares (CHANNEL_ATAQUES);');
+    console.log('los urgentes se copian además a #alertas.');
     console.log('MANUAL_FLIGHTS=\'[{"type":"K35R",...}]\'  Avistamientos manuales (JSON,');
     console.log('variable de entorno) para publicar como embeds en #vuelos-militares.');
     return;
@@ -254,6 +272,19 @@ async function main() {
   const intervalMin = parseInt(env.POLL_INTERVAL_MINUTES || '5', 10);
   const maxPerSource = parseInt(env.MAX_ITEMS_PER_SOURCE || '5', 10);
   const isFirstRun = Object.keys(store.load()).length === 0;
+  // Republicación única: fuentes cuyos ítems ya vistos vuelven a entrar,
+  // para publicarlos en su canal de origen (donde nunca llegaron). Se pasa
+  // por --republish a,b,c o por la variable REPUBLISH_SOURCES (entrada
+  // republish_sources del workflow). Vacía en los ciclos normales: sin ella
+  // lo visto se salta como siempre, así que no hay riesgo de republicar dos
+  // veces por accidente.
+  const republishIds = new Set(
+    (args.republish || env.REPUBLISH_SOURCES || '').split(',').map((s) => s.trim()).filter(Boolean),
+  );
+  args.republishIds = republishIds;
+  if (republishIds.size) {
+    log(`Republicación única activada para: ${[...republishIds].join(', ')} (solo los ítems ya vistos que en su día fueron SOLO a #ataques-militares; van a su canal de origen, sin copiar a #ataques-militares ni #alertas, que ya los tienen).`);
+  }
 
   let client = null;
   if (!args.dryRun) {
@@ -303,6 +334,7 @@ async function main() {
       let reviewCount = 0;
       let attackCount = 0;
       let urgentCount = 0;
+      let republishCount = 0;
       for (const r of results) {
         if (r.error || !r.kept.length) continue;
         let toPost = r.kept;
@@ -313,32 +345,56 @@ async function main() {
         // página del artículo antes de publicar (o de contar en dry-run).
         const { ready, review } = await ensureBodies(toPost, log);
         reviewCount += review.length;
-        for (const { item, key, urgent: urgentFlag } of ready) {
-          // La urgencia y el desvío a #ataques-militares se deciden con el
-          // texto completo, no solo con el titular: un artículo cuyo titular
-          // no dice «ataque» pero cuyo texto describe un bombardeo también
-          // se desvía (y se copia a #alertas si es urgente).
+        for (const { item, key, urgent: urgentFlag, republished } of ready) {
+          // En republicación, solo se republica lo que en su día fue SOLO a
+          // #ataques-militares (regla ancha vieja) y nunca llegó a su canal
+          // de origen. Lo ya visto que ya fue a su canal de origen (p. ej.
+          // una noticia nueva publicada por un ciclo normal después del
+          // backfill) se salta: republicarlo duplicaría en su canal.
+          if (republished && !isBroadAttack(item, cfg.keywords)) {
+            log(`  · Ya estaba en su canal de origen, no se republica: "${item.title}"`);
+            continue;
+          }
+          // La urgencia se decide con el texto completo (título + cuerpo).
+          // El ataque REAL se decide solo por el titular (isRealAttack):
+          // el cuerpo de una reacción o un análisis también menciona el
+          // ataque, y eso no lo convierte en alerta.
           const urgent = urgentFlag || isUrgent(item, cfg.keywords);
-          const dest = resolveDestination(env, r.source, item, cfg.keywords, log);
+          // Doble ruta: origen siempre; copia en #ataques-militares solo si
+          // es ataque real. En republicación, SOLO el origen: la copia de
+          // #ataques-militares y la de #alertas ya existen de la publicación
+          // original; volver a mandarlas duplicaría.
+          let dests;
+          if (republished) {
+            dests = [{ key: r.source.channel, id: channelIdFor(env, r.source.channel), realAttack: false }];
+          } else {
+            dests = resolveDestinations(env, r.source, item, cfg.keywords, log);
+          }
+          const realAttack = !republished && dests.some((d) => d.key === 'ataques-militares');
           if (urgent) urgentCount += 1;
-          if (dest.attack) attackCount += 1;
-          const label = CHANNEL_LABELS[dest.key] || dest.key;
+          if (realAttack) attackCount += 1;
+          if (republished) republishCount += 1;
+          const destLabel = dests.map((d) => `#${CHANNEL_LABELS[d.key] || d.key}`).join(' + ');
           if (args.dryRun) {
             shown += 1;
-            destCounts[dest.key] = (destCounts[dest.key] || 0) + 1;
+            for (const d of dests) destCounts[d.key] = (destCounts[d.key] || 0) + 1;
+            if (urgent && !republished) destCounts.alertas = (destCounts.alertas || 0) + 1;
             const when = item.pubDate ? ` [${new Date(item.pubDate).toISOString().slice(0, 16).replace('T', ' ')} UTC]` : '';
-            const parts = buildMessageParts(item, r.source, { urgent, channelKey: dest.key });
+            const parts = buildMessageParts(item, r.source, { urgent, channelKey: dests[0].key });
             const chars = (item.body || '').length;
-            console.log(`  [PUBLICARÍA] #${label} <- ${r.source.name}: "${item.title}"${when}`);
-            console.log(`             texto: ${parts.length} mensaje(s) · ${chars} caracteres · botón Verificar (sin enlaces visibles)${urgent ? ' · 🚨 URGENTE -> también a #Alertas' : ''}${dest.attack ? ' · 🎯 ATAQUE' : ''}`);
+            console.log(`  [PUBLICARÍA] ${destLabel} <- ${r.source.name}: "${item.title}"${when}`);
+            console.log(`             texto: ${parts.length} mensaje(s) · ${chars} caracteres · botón Verificar (sin enlaces visibles)${urgent && !republished ? ' · 🚨 URGENTE -> también a #Alertas' : ''}${realAttack ? ' · 🎯 ATAQUE REAL' : ''}${republished ? ' · ♻ REPUBLICACIÓN (solo origen)' : ''}`);
           } else {
             try {
-              const n = await postItem(client, dest.id, item, r.source, { urgent, channelKey: dest.key });
-              if (urgent) {
+              let n = 0;
+              for (const d of dests) {
+                n += await postItem(client, d.id, item, r.source, { urgent, channelKey: d.key });
                 await sleep(500);
+              }
+              if (urgent && !republished) {
                 await postItem(client, channelIdFor(env, 'alertas'), item, r.source, { urgent: true, channelKey: 'alertas' });
               }
-              log(`  ✓ Publicado en #${label} (${n} mensaje(s)): "${item.title}"${urgent ? ' (+ #Alertas)' : ''}${dest.attack ? ' [ATAQUE]' : ''}`);
+              log(`  ✓ Publicado en ${destLabel} (${n} mensaje(s)): "${item.title}"${urgent && !republished ? ' (+ #Alertas)' : ''}${realAttack ? ' [ATAQUE REAL]' : ''}${republished ? ' [REPUBLICACIÓN]' : ''}`);
               posted += 1;
             } catch (err) {
               log(`  ✗ Error publicando "${item.title}": ${err.message}`);
@@ -352,7 +408,7 @@ async function main() {
       if (!args.dryRun) store.save(seen);
       if (args.dryRun) {
         const byChannel = Object.entries(destCounts).map(([k, v]) => `#${CHANNEL_LABELS[k] || k} ${v}`).join(', ');
-        log(`Desglose dry-run: por canal: ${byChannel || '—'} · urgentes: ${urgentCount} · a #ataques-militares: ${attackCount} · en revisión (sin texto, no se publicarían): ${reviewCount}.`);
+        log(`Desglose dry-run: por canal: ${byChannel || '—'} · urgentes: ${urgentCount} · ataques reales: ${attackCount} (origen + copia en #ataques-militares) · solo a su canal de origen: ${shown - attackCount} (de ellos, republicados: ${republishCount}) · en revisión (sin texto, no se publicarían): ${reviewCount}.`);
       }
     }
 
