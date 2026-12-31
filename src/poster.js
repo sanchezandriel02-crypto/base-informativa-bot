@@ -9,7 +9,9 @@
 // divide en varios mensajes seguidos de la misma noticia y el botón va en
 // el último. Nada se inventa: el cuerpo sale del RSS o de la propia página
 // del artículo (ver poller.js).
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const fs = require('fs');
+const path = require('path');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, AttachmentBuilder } = require('discord.js');
 
 const CHANNEL_COLORS = {
   'presidencia-cuba': 0xce1126, // rojo
@@ -157,39 +159,149 @@ async function postItem(client, channelId, item, source, { urgent = false, chann
   return parts.length;
 }
 
-// Aviso de avión militar (OpenSky). El tipo no se conoce: la API de
-// metadatos de OpenSky ya no existe (410 Gone); el enlace de seguimiento
-// lleva a la ficha del avión, donde se ve el modelo.
-// SIN CAMBIOS: estos avisos ya son texto escrito.
-function buildFlightEmbed(flight) {
-  const name = flight.callsign || flight.icao24.toUpperCase();
+// Aviso de avión militar (adsb.lol). UN SOLO mensaje por avión, en forma
+// de EMBED de Discord (no un mensaje de texto normal), con el modelo, toda
+// la información disponible y la FOTO del modelo SUBIDA como archivo PNG
+// adjunto al mensaje (AttachmentBuilder + attachment://, nunca un enlace).
+// NO hay enlace ni campo de seguimiento en vivo: no es rastreo 24/7.
+// Eventos: 'detected' (primera detección), 'gone' (apagó el
+// transpondedor, confirmado tras 2 revisiones seguidas), 'back' (volvió a
+// encenderlo) y 'manual' (avistamiento manual, p. ej. solo visible en FR24).
+const FLIGHT_PHOTOS = {
+  K35R: 'k35r.png',
+  C17: 'c17.png',
+  C130: 'c130.png',
+  C30J: 'c130.png',
+  P8: 'p8.png',
+  RQ4: 'rq4.png',
+  RC135: 'rc135.png',
+  U2: 'u2.png',
+  E3: 'e3.png',
+  E6: 'e6.png',
+  KC46: 'kc46.png',
+  E4: 'e4.png',
+  TUCR: 'tucr.png',
+};
+const GENERIC_FLIGHT_PHOTO = 'generic.png';
+
+function flightPhotoFile(type) {
+  return FLIGHT_PHOTOS[(type || '').trim().toUpperCase()] || GENERIC_FLIGHT_PHOTO;
+}
+
+function flightPhotoPath(type) {
+  const p = path.join(__dirname, '..', 'assets', 'flights', flightPhotoFile(type));
+  if (fs.existsSync(p)) return p;
+  return path.join(__dirname, '..', 'assets', 'flights', GENERIC_FLIGHT_PHOTO);
+}
+
+function formatClock(ms) {
+  if (!ms) return '—';
+  return new Date(ms).toLocaleString('es-ES', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false }) + ' (ET)';
+}
+
+function formatDurationMin(min) {
+  if (min == null) return '—';
+  if (min < 1) return 'menos de 1 min';
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+function formatLatLon(lat, lon) {
+  if (lat == null || lon == null) return '—';
+  const la = `${Math.abs(lat).toFixed(2).replace('.', ',')}°${lat >= 0 ? 'N' : 'S'}`;
+  const lo = `${Math.abs(lon).toFixed(2).replace('.', ',')}°${lon >= 0 ? 'E' : 'O'}`;
+  return `${la}, ${lo}`;
+}
+
+function buildFlightEmbed(flight, event = 'detected', photoFile = null) {
+  const model = flight.model || 'Avión militar';
+  const file = photoFile || flightPhotoFile(flight.type);
+  const titles = {
+    detected: `✈️ Avión militar cerca de Cuba: ${model}`,
+    gone: `📡 Avión militar apagó el transpondedor: ${model}`,
+    back: `📡 Avión militar encendió el transpondedor: ${model}`,
+    manual: `✈️ Avión militar cerca de Cuba: ${model}`,
+  };
+  const colors = {
+    detected: CHANNEL_COLORS['vuelos-militares'],
+    gone: 0xb71c1c, // rojo: desapareció
+    back: 0x2e7d32, // verde: volvió
+    manual: CHANNEL_COLORS['vuelos-militares'],
+  };
+  const sourceLabel = flight.source || 'adsb.lol';
+  const authors = {
+    detected: 'Vigilancia aérea · adsb.lol (ADS-B)',
+    gone: 'Vigilancia aérea · adsb.lol (ADS-B)',
+    back: 'Vigilancia aérea · adsb.lol (ADS-B)',
+    manual: `Visto en ${sourceLabel} en vivo`,
+  };
+  const descriptions = {
+    detected: `Avión militar detectado a ${flight.distNm != null ? `${flight.distNm} mn` : '—'} de la costa de Cuba. Se publica una sola vez; si apaga el transpondedor y vuelve a encenderlo, se avisará en este canal.`,
+    gone: `Desapareció del radar a las ${formatClock(flight.goneAt)}. Última ubicación conocida abajo. También es posible que haya salido del radio de 200 mn de Cuba en vez de apagar el transpondedor.`,
+    back: `Volvió a transmitir ADS-B a las ${formatClock(flight.lastSeen)} tras haber desaparecido a las ${formatClock(flight.goneAt)} (apagado durante ${formatDurationMin(flight.goneAt && flight.lastSeen ? Math.round((flight.lastSeen - flight.goneAt) / 60000) : null)}).`,
+    manual: `Avistamiento manual: este avión solo se ve en ${sourceLabel} y no aparece en las fuentes automáticas del bot.`,
+  };
+  const timeInZone = (() => {
+    if (event === 'gone') {
+      return `${formatDurationMin(flight.timeInZoneMin)} (visto por última vez a las ${formatClock(flight.lastSeen)})`;
+    }
+    if (event === 'back') {
+      return `Reapareció tras ${formatDurationMin(flight.goneAt && flight.lastSeen ? Math.round((flight.lastSeen - flight.goneAt) / 60000) : null)} apagado`;
+    }
+    if (flight.timeInZoneMin != null && flight.timeInZoneMin > 0) return formatDurationMin(flight.timeInZoneMin);
+    if (event === 'manual') return '—';
+    return 'Recién detectado (primer avistamiento)';
+  })();
   const embed = new EmbedBuilder()
-    .setTitle(`✈️ Avión militar cerca de Cuba: ${name}`)
-    .setURL(flight.trackUrl)
-    .setColor(CHANNEL_COLORS['vuelos-militares'])
-    .setAuthor({ name: 'Vigilancia aérea · OpenSky Network (ADS-B)' })
-    .setDescription('Avión con indicativo militar detectado dentro del radio de 200 millas náuticas de Cuba. Se avisa solo la primera vez que se detecta.')
+    .setTitle((titles[event] || titles.detected).slice(0, 256))
+    .setColor(colors[event] || colors.detected)
+    .setAuthor({ name: authors[event] || authors.detected })
+    .setDescription(descriptions[event] || descriptions.detected)
     .addFields(
+      { name: 'Modelo', value: model, inline: true },
       { name: 'Indicativo', value: flight.callsign || 'sin indicativo', inline: true },
-      { name: 'Tipo de aeronave', value: 'no disponible (OpenSky no da el modelo)', inline: true },
+      { name: 'Matrícula / Hex', value: [flight.registration, String(flight.icao24 || '').toUpperCase()].filter(Boolean).join(' · ') || '—', inline: true },
       { name: 'Altitud', value: flight.altFt != null ? `${flight.altFt.toLocaleString('es-ES')} ft` : '—', inline: true },
       { name: 'Velocidad', value: flight.speedKt != null ? `${flight.speedKt} kt` : '—', inline: true },
-      { name: 'Posición', value: `${Number(flight.lat).toFixed(2)}, ${Number(flight.lon).toFixed(2)}`, inline: true },
       { name: 'Rumbo', value: flight.track != null ? `${flight.track}°` : '—', inline: true },
-      { name: 'Seguimiento en vivo', value: flight.trackUrl, inline: false },
+      { name: 'Posición', value: formatLatLon(flight.lat, flight.lon), inline: true },
+      { name: 'Distancia a la costa de Cuba', value: flight.distNm != null ? `${flight.distNm} mn` : '—', inline: true },
+      { name: 'Tiempo estimado hasta la costa', value: event === 'gone' ? '— (sin señal)' : (flight.etaMin != null ? `≈ ${formatDurationMin(flight.etaMin)} a la velocidad actual` : '—'), inline: true },
+      { name: 'Tiempo detectado en la zona', value: timeInZone, inline: true },
     )
-    .setFooter({ text: 'Base Informativa · fuente: OpenSky Network · solo se ven los aviones que transmiten ADS-B' })
+    .setImage(`attachment://${file}`)
+    .setFooter({ text: `Base Informativa · fuente: ${sourceLabel} · solo se ven los aviones que transmiten ADS-B` })
     .setTimestamp(new Date());
   return embed;
 }
 
-async function postFlight(client, channelId, flight) {
+// Texto renderizado de un aviso de vuelo tal como se vería en Discord
+// (para el dry-run y las pruebas): título, campos y foto adjunta.
+function renderFlight(flight, event = 'detected') {
+  const e = buildFlightEmbed(flight, event).toJSON();
+  const lines = [];
+  lines.push(`— Aviso de vuelo (${event}) —`);
+  if (e.author) lines.push(`[${e.author.name}]`);
+  if (e.title) lines.push(`**${e.title}**`);
+  if (e.description) lines.push(e.description);
+  for (const f of e.fields || []) lines.push(`  ${f.name}: ${f.value}`);
+  if (e.image) lines.push(`[ Foto adjunta: ${e.image.url} ]`);
+  if (e.footer) lines.push(`_${e.footer.text}_`);
+  return lines.join('\n');
+}
+
+async function postFlight(client, channelId, flight, event = 'detected') {
   const channel = await client.channels.fetch(channelId);
   if (!channel || !channel.isTextBased()) throw new Error(`canal ${channelId} no encontrado o no es de texto`);
-  const embed = buildFlightEmbed(flight);
-  await channel.send({ embeds: [embed] });
+  const photoPath = flightPhotoPath(flight.type);
+  const photoFile = path.basename(photoPath);
+  const embed = buildFlightEmbed(flight, event, photoFile);
+  const attachment = new AttachmentBuilder(photoPath, { name: photoFile });
+  await channel.send({ embeds: [embed], files: [attachment] });
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = { buildMessageParts, renderMessage, postItem, formatDate, CHANNEL_LABELS, sleep, buildFlightEmbed, postFlight };
+module.exports = { buildMessageParts, renderMessage, postItem, formatDate, CHANNEL_LABELS, sleep, buildFlightEmbed, renderFlight, postFlight, flightPhotoPath, flightPhotoFile, formatClock, formatDurationMin };

@@ -13,8 +13,8 @@ const { Client, GatewayIntentBits } = require('discord.js');
 const { fetchSource, fetchSitemap, fetchArticleText, SHORT_BODY_CHARS, MIN_BODY_CHARS } = require('./poller');
 const { passesFilter, isUrgent, isAttack } = require('./filter');
 const store = require('./store');
-const { checkFlights, loadFlightSeen, saveFlightSeen, pruneFlightSeen } = require('./flights');
-const { postItem, postFlight, buildMessageParts, CHANNEL_LABELS, sleep } = require('./poster');
+const { checkFlights, loadFlightSeen, saveFlightSeen, pruneFlightSeen, modelName, distToCoastNm } = require('./flights');
+const { postItem, postFlight, buildMessageParts, renderFlight, CHANNEL_LABELS, sleep } = require('./poster');
 
 const ROOT = path.join(__dirname, '..');
 const SOURCES_PATH = path.join(ROOT, 'config', 'sources.json');
@@ -48,8 +48,7 @@ const ENV_KEYS = [
   'POLL_INTERVAL_MINUTES',
   'MAX_ITEMS_PER_SOURCE',
   'DRY_RUN',
-  'OPENSKY_CLIENT_ID',
-  'OPENSKY_CLIENT_SECRET',
+  'MANUAL_FLIGHTS',
 ];
 function loadEnv() {
   const env = {};
@@ -201,6 +200,38 @@ async function pollCycle({ cfg, env, args, client, seen }) {
   return results;
 }
 
+// Un avistamiento manual (JSON del workflow_dispatch, MANUAL_FLIGHTS) →
+// objeto de vuelo del bot. Campos: type (código, p. ej. K35R) o model,
+// callsign, registration, hex, altFt, speedKt, track, lat, lon, distNm
+// (si falta, se calcula a la costa de Cuba) y source (p. ej.
+// "FlightRadar24"). Sin lat/lon no se puede publicar: devuelve null.
+function manualToFlight(m) {
+  if (!m || m.lat == null || m.lon == null) return null;
+  const type = String(m.type || '').trim().toUpperCase() || null;
+  const dist = distToCoastNm(Number(m.lat), Number(m.lon));
+  const distNm = m.distNm != null ? Number(m.distNm) : Math.round(dist.nm * 10) / 10;
+  const speedKt = m.speedKt != null ? Number(m.speedKt) : null;
+  return {
+    icao24: String(m.hex || '').toLowerCase() || null,
+    callsign: String(m.callsign || '').trim(),
+    registration: String(m.registration || '').trim() || null,
+    type,
+    model: String(m.model || '').trim() || modelName(type),
+    lat: Number(m.lat),
+    lon: Number(m.lon),
+    altFt: m.altFt != null ? Number(m.altFt) : null,
+    speedKt,
+    track: m.track != null ? Number(m.track) : null,
+    squawk: null,
+    distNm,
+    etaMin: (speedKt > 0) ? Math.round((distNm / speedKt) * 60) : null,
+    source: String(m.source || 'FlightRadar24'),
+    firstSeen: Date.now(),
+    lastSeen: Date.now(),
+    timeInZoneMin: null,
+  };
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
@@ -214,11 +245,13 @@ async function main() {
     console.log('(embed de solo texto, sin enlaces visibles) + botón «Verificar» que abre');
     console.log('la fuente original. Los ataques militares van a #ataques-militares');
     console.log('(CHANNEL_ATAQUES); los urgentes se copian además a #alertas.');
+    console.log('MANUAL_FLIGHTS=\'[{"type":"K35R",...}]\'  Avistamientos manuales (JSON,');
+    console.log('variable de entorno) para publicar como embeds en #vuelos-militares.');
     return;
   }
   const env = loadEnv();
   const cfg = loadConfig();
-  const intervalMin = parseInt(env.POLL_INTERVAL_MINUTES || '15', 10);
+  const intervalMin = parseInt(env.POLL_INTERVAL_MINUTES || '5', 10);
   const isFirstRun = Object.keys(store.load()).length === 0;
 
   let client = null;
@@ -322,31 +355,39 @@ async function main() {
       }
     }
 
-    // Vuelos militares cerca de Cuba (OpenSky), en cada ciclo.
+    // Vuelos militares cerca de Cuba (adsb.lol), en cada ciclo.
     if (cfg.flights && cfg.flights.enabled) {
       const flightChannel = channelIdFor(env, 'vuelos-militares');
       if (!flightChannel) {
         log('  · Vuelos militares: sin canal CHANNEL_VUELOS_MILITARES configurado; se salta (crea #vuelos-militares y pon su ID en .env).');
       } else {
         try {
-          const fseen = pruneFlightSeen(loadFlightSeen(), cfg.flights.alertOnceHours || 24);
-          const fr = await checkFlights(cfg.flights, env, fseen);
+          const fseen = pruneFlightSeen(loadFlightSeen(), cfg.flights.stateRetentionHours || 168);
+          const fr = await checkFlights(cfg.flights, fseen);
           if (fr.error) {
             log(`  ✗ Vuelos militares: ${fr.error}`);
           } else {
-            log(`  · Vuelos militares: ${fr.total} aviones en la zona, ${fr.fresh.length} militares nuevos`);
-            for (const f of fr.fresh) {
+            log(`  · Vuelos militares: ${fr.total} militares en el mundo según adsb.lol, ${fr.inZone} dentro de 200 mn de Cuba, ${fr.fresh.length} nuevos, ${fr.reappeared.length} reaparecidos (encendieron el transpondedor), ${fr.gone.length} apagados`);
+            const events = [
+              ...fr.fresh.map((f) => ({ flight: f, event: 'detected' })),
+              ...fr.reappeared.map((f) => ({ flight: f, event: 'back' })),
+              ...fr.gone.map((f) => ({ flight: f, event: 'gone' })),
+            ];
+            for (const { flight, event } of events) {
               if (args.dryRun) {
-                console.log(`  [AVIÓN MILITAR] #Vuelos militares <- ${f.callsign || f.icao24.toUpperCase()} (${f.originCountry || 'origen ?'}) alt ${f.altFt != null ? f.altFt + ' ft' : '—'} vel ${f.speedKt != null ? f.speedKt + ' kt' : '—'} pos ${Number(f.lat).toFixed(2)}, ${Number(f.lon).toFixed(2)}`);
-                console.log(`             seguimiento: ${f.trackUrl}`);
+                console.log(renderFlight(flight, event));
               } else {
                 try {
-                  await postFlight(client, flightChannel, f);
-                  log(`  ✓ Avión militar publicado en #Vuelos militares: ${f.callsign || f.icao24}`);
+                  await postFlight(client, flightChannel, flight, event);
+                  log(`  ✓ Avión militar publicado en #Vuelos militares (${event}): ${flight.model} ${flight.callsign || flight.icao24}`);
                   posted += 1;
                 } catch (err) {
-                  log(`  ✗ Error publicando avión ${f.callsign || f.icao24}: ${err.message}`);
-                  delete fseen[f.icao24]; // se reintentará en el próximo ciclo
+                  log(`  ✗ Error publicando avión ${flight.callsign || flight.icao24} (${event}): ${err.message}`);
+                  // No se pierde el aviso: se revierte el estado para que el
+                  // próximo ciclo lo reintente (nuevo, reaparecido o apagado).
+                  if (event === 'detected') delete fseen[flight.icao24];
+                  else if (event === 'back' && fseen[flight.icao24]) fseen[flight.icao24].status = 'gone';
+                  else if (event === 'gone' && fseen[flight.icao24]) { fseen[flight.icao24].status = 'gone-pending'; fseen[flight.icao24].missedCycles = 1; }
                 }
               }
             }
@@ -354,6 +395,39 @@ async function main() {
           }
         } catch (err) {
           log(`  ✗ Vuelos militares: error inesperado: ${err.message}`);
+        }
+      }
+    }
+
+    // Avistamientos manuales (workflow_dispatch: MANUAL_FLIGHTS, JSON).
+    // Para publicar lo que solo se ve en FR24 (u otra fuente visual), con
+    // el MISMO embed (con su PNG) que los detectados automáticamente.
+    // NO toca el anti-duplicados de los automáticos: cada avistamiento
+    // manual se publica tal cual, una vez por ejecución.
+    if (env.MANUAL_FLIGHTS) {
+      const flightChannel = channelIdFor(env, 'vuelos-militares');
+      let manual = [];
+      try {
+        const parsed = JSON.parse(env.MANUAL_FLIGHTS);
+        manual = Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        log(`  ✗ MANUAL_FLIGHTS no es un JSON válido: ${err.message}`);
+      }
+      if (manual.length && !flightChannel) {
+        log('  · Avistamientos manuales: sin canal CHANNEL_VUELOS_MILITARES configurado; se saltan.');
+      } else for (const m of manual) {
+        const flight = manualToFlight(m);
+        if (!flight) { log(`  ✗ Avistamiento manual sin lat/lon: ${JSON.stringify(m).slice(0, 120)}`); continue; }
+        if (args.dryRun) {
+          console.log(renderFlight(flight, 'manual'));
+        } else {
+          try {
+            await postFlight(client, flightChannel, flight, 'manual');
+            log(`  ✓ Avistamiento manual publicado en #Vuelos militares: ${flight.model} ${flight.registration || flight.icao24}`);
+            posted += 1;
+          } catch (err) {
+            log(`  ✗ Error publicando avistamiento manual ${flight.registration || flight.icao24}: ${err.message}`);
+          }
         }
       }
     }
