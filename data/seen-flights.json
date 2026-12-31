@@ -1,10 +1,10 @@
 {
   "ae2709": {
-    "status": "gone-pending",
+    "status": "gone",
     "firstSeen": 1798726936469,
     "lastSeen": 1798732487863,
-    "goneAt": null,
-    "missedCycles": 1,
+    "goneAt": 1798737896523,
+    "missedCycles": 2,
     "callsign": "C2311",
     "registration": "2311",
     "type": "CN35",
@@ -18,11 +18,11 @@
     "source": "adsb.lol"
   },
   "ae2689": {
-    "status": "gone-pending",
+    "status": "gone",
     "firstSeen": 1798726936469,
     "lastSeen": 1798732487863,
-    "goneAt": null,
-    "missedCycles": 1,
+    "goneAt": 1798737896523,
+    "missedCycles": 2,
     "callsign": "C6551",
     "registration": "6551",
     "type": "AS65",
@@ -33,6 +33,24 @@
     "speedKt": 59,
     "track": 262,
     "distNm": 176.2,
+    "source": "adsb.lol"
+  },
+  "ae06e5": {
+    "status": "in-zone",
+    "firstSeen": 1798737896523,
+    "lastSeen": 1798737896523,
+    "goneAt": null,
+    "missedCycles": 0,
+    "callsign": "GTMO845",
+    "registration": "163845",
+    "type": "BE20",
+    "model": "Tipo BE20",
+    "lat": 25.637016,
+    "lon": -79.13675,
+    "altFt": 10300,
+    "speedKt": 254,
+    "track": 296,
+    "distNm": 190.3,
     "source": "adsb.lol"
   }
 }
