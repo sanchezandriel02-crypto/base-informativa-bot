@@ -252,6 +252,7 @@ async function main() {
   const env = loadEnv();
   const cfg = loadConfig();
   const intervalMin = parseInt(env.POLL_INTERVAL_MINUTES || '5', 10);
+  const maxPerSource = parseInt(env.MAX_ITEMS_PER_SOURCE || '5', 10);
   const isFirstRun = Object.keys(store.load()).length === 0;
 
   let client = null;
