@@ -37,10 +37,27 @@ function passesFilter(item, source, keywords) {
   return { pass: true, reason: 'ok' };
 }
 
-/** ¿Es un comunicado urgente? Entonces también va a #alertas. */
-function isUrgent(item, keywords) {
-  const text = `${item.title || ''} ${item.summary || ''}`;
-  return containsAny(text, keywords.urgent);
+/** Texto completo del ítem (título + resumen + cuerpo cuando ya se descargó). */
+function fullText(item) {
+  return `${item.title || ''} ${item.summary || ''} ${item.body || ''}`;
 }
 
-module.exports = { norm, containsAny, passesFilter, isUrgent };
+/** ¿Es un comunicado urgente? Entonces también va a #alertas. */
+function isUrgent(item, keywords) {
+  return containsAny(fullText(item), keywords.urgent);
+}
+
+/**
+ * ¿Es un ataque militar relacionado con Cuba? Entonces su canal principal
+ * pasa a ser #ataques-militares (los urgentes siguen copiándose además a
+ * #alertas). Se mira título, resumen y cuerpo: así un artículo cuyo titular
+ * no dice «ataque» pero cuyo texto describe un bombardeo también se desvía.
+ * Las palabras están en keywords.attack (español e inglés) en
+ * config/sources.json. «Caza» solo cuenta en compuestos («avión de caza»,
+ * «caza bombardero», «caza F-35»): sola podría ser caza deportiva.
+ */
+function isAttack(item, keywords) {
+  return containsAny(fullText(item), keywords.attack || []);
+}
+
+module.exports = { norm, containsAny, passesFilter, isUrgent, isAttack };
