@@ -72,11 +72,11 @@
     "source": "adsb.lol"
   },
   "ae05ae": {
-    "status": "gone-pending",
+    "status": "gone",
     "firstSeen": 1798756140966,
     "lastSeen": 1798756140966,
-    "goneAt": null,
-    "missedCycles": 1,
+    "goneAt": 1798760288397,
+    "missedCycles": 2,
     "callsign": "",
     "registration": "63-8871",
     "type": "K35R",
@@ -87,6 +87,24 @@
     "speedKt": 405,
     "track": 288,
     "distNm": 198.1,
+    "source": "adsb.lol"
+  },
+  "e40090": {
+    "status": "in-zone",
+    "firstSeen": 1798760288397,
+    "lastSeen": 1798760288397,
+    "goneAt": null,
+    "missedCycles": 0,
+    "callsign": "IWY774",
+    "registration": "TEST",
+    "type": "E170",
+    "model": "Tipo E170",
+    "lat": 17.748413,
+    "lon": -76.341248,
+    "altFt": 9025,
+    "speedKt": 263,
+    "track": 295,
+    "distNm": 136.3,
     "source": "adsb.lol"
   }
 }
