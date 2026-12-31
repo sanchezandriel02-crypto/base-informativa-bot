@@ -36,11 +36,28 @@ jobs:
     env:
       DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
       GUILD_ID: ${{ vars.GUILD_ID || '1588122568072761396' }}
-      CHANNEL_COMUNICADOS_CUBA: ${{ vars.CHANNEL_COMUNICADOS_CUBA || '1588130336548593774' }}
-      CHANNEL_EEUU_CUBA: ${{ vars.CHANNEL_EEUU_CUBA || '1588130366814814358' }}
-      CHANNEL_PRENSA: ${{ vars.CHANNEL_PRENSA || '1588130396699369663' }}
+      # Un canal por fuente (los 3 canales agrupados antiguos ya no existen).
+      # Los IDs van como variables del repo; mientras una variable esté vacía,
+      # los ítems de esa fuente fallan al publicar y se reintentan al ciclo
+      # siguiente (el resto sigue funcionando).
+      CHANNEL_PRESIDENCIA_CUBA: ${{ vars.CHANNEL_PRESIDENCIA_CUBA || '' }}
+      CHANNEL_MINREX: ${{ vars.CHANNEL_MINREX || '' }}
+      CHANNEL_GRANMA: ${{ vars.CHANNEL_GRANMA || '' }}
+      CHANNEL_CUBADEBATE: ${{ vars.CHANNEL_CUBADEBATE || '' }}
+      CHANNEL_CASA_BLANCA_NOTICIAS: ${{ vars.CHANNEL_CASA_BLANCA_NOTICIAS || '' }}
+      CHANNEL_CASA_BLANCA_ACCIONES: ${{ vars.CHANNEL_CASA_BLANCA_ACCIONES || '' }}
+      CHANNEL_DEPARTAMENTO_ESTADO: ${{ vars.CHANNEL_DEPARTAMENTO_ESTADO || '' }}
+      CHANNEL_EMBAJADA_HABANA: ${{ vars.CHANNEL_EMBAJADA_HABANA || '' }}
+      CHANNEL_FAA: ${{ vars.CHANNEL_FAA || '' }}
+      CHANNEL_DVIDS: ${{ vars.CHANNEL_DVIDS || '' }}
+      CHANNEL_SOUTHCOM: ${{ vars.CHANNEL_SOUTHCOM || '' }}
+      CHANNEL_TELEMUNDO51: ${{ vars.CHANNEL_TELEMUNDO51 || '' }}
       CHANNEL_ALERTAS: ${{ vars.CHANNEL_ALERTAS || '1588130426994819083' }}
       CHANNEL_VUELOS_MILITARES: ${{ vars.CHANNEL_VUELOS_MILITARES || '' }}
+      # Canal #ataques-militares (POR CREAR en el servidor; pon su ID como
+      # variable del repo CHANNEL_ATAQUES. Mientras esté vacío, los ataques
+      # caen en su canal de origen para no perderse).
+      CHANNEL_ATAQUES: ${{ vars.CHANNEL_ATAQUES || '' }}
       OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
       OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
       POLL_INTERVAL_MINUTES: 15
