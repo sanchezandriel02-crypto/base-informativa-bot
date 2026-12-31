@@ -1,16 +1,10 @@
 {
  "flights": {
   "enabled": true,
-  "source": "opensky",
+  "source": "adsb.lol",
   "channel": "vuelos-militares",
   "radiusNm": 200,
-  "bbox": {
-   "lamin": 16.4,
-   "lamax": 26.7,
-   "lomin": -88.6,
-   "lomax": -70.4
-  },
-  "bboxNote": "Cuba (lat 19.8-23.3, lon -84.9 a -74.1) + 200 millas náuticas (~370 km) de margen: 3.3° de latitud y ~3.6° de longitud. Área ~187 grados² = 3 créditos OpenSky por consulta; 96 consultas/día = 288 créditos/día (límite anónimo 400/día; con cuenta gratuita 4.000/día).",
+  "radiusNote": "200 millas náuticas (~370 km) desde la COSTA de Cuba: se calcula la distancia al punto más cercano de una lista de puntos de la costa (src/flights.js, CUBA_COAST_POINTS). Así un avión al norte de Cuba, cerca de Florida, cuenta si está a menos de 200 mn de la costa aunque quede fuera del rectángulo antiguo.",
   "callsignPrefixes": [
    "RCH",
    "CNV",
@@ -35,9 +29,9 @@
    "BLUE",
    "VADER"
   ],
-  "callsignNote": "Prefijos de indicativo militar (principalmente EEUU y aliados): RCH = Air Mobility Command, CNV = Marina EEUU, PAT = Ejército EEUU, SAM/SPAR = misiones especiales, JOSA = transporte operativo conjunto, VV = Marina EEUU, RFR/RRR = RAF, CTM = Fuerza Aérea francesa, BAF = Fuerza Aérea belga, MCF = cisternas KC-135 de la Fuerza Aérea de EEUU (añadido el 2026-12-31 tras verificar el KC-135R 63-8888 con indicativo MCF cerca de Cuba). Palabras tácticas de unidades concretas: FORTE = RQ-4 Global Hawk, COBRA = RC-135 Rivet Joint, QUID = KC-135, DRAGON = U-2, IRON = E-6B Mercury, JAKE/POLO = P-8A Poseidon, NATO = E-3 AWACS, BLUE = KC-46, VADER = E-4B. Editar la lista si hace falta: un avión militar con indicativo civil o sin indicativo no se detecta.",
-  "alertOnceHours": 24,
-  "notes": "Fuente OpenSky Network (gratis). Sin credenciales funciona (anónimo), pero en GitHub Actions la IP es compartida y la cuota anónima puede agotarse: recomendado crear la cuenta gratuita de OpenSky y poner OPENSKY_CLIENT_ID/OPENSKY_CLIENT_SECRET como secretos. FlightRadar24 no tiene API gratuita; ADS-B Exchange no tiene plan gratuito (Community 10 USD/mes); por eso no se usan. El endpoint de metadatos de OpenSky ya no existe (410 Gone), así que el tipo de aeronave no se conoce desde la API: el aviso lleva el enlace de seguimiento. Solo se ven los aviones que transmiten ADS-B."
+  "callsignNote": "Lista de prefijos de indicativo militar (referencia secundaria). La detección YA NO depende del indicativo: adsb.lol /v2/mil solo devuelve aviones militares, así que un militar sin indicativo también se detecta. La lista se guarda en el registro del avión y sirve para reconocer indicativos conocidos en el log.",
+  "stateRetentionHours": 168,
+  "notes": "Fuente adsb.lol /v2/mil (gratis, sin clave): lista mundial de militares que transmiten ADS-B, con tipo de aeronave (K35R, C17...), indicativo, matrícula, hex, posición, altitud, velocidad y rumbo. OpenSky se eliminó el 2026-12-31: no veía los KC-135R que FR24 sí mostraba cerca de Moa, no da el tipo de aeronave y su cuota anónima fallaba desde GitHub (429). Cada avión se publica UNA SOLA VEZ en un embed con su foto PNG (assets/flights/). Si apaga el transpondedor se avisa tras faltar en 2 revisiones seguidas (~10 min con el ciclo de 5 min); si vuelve a encenderlo, se avisa. Avistamientos manuales (solo visibles en FR24): entrada manual_flights del workflow. Límite honesto: adsb.lol tampoco lo ve todo (los 2 KC-135R de Moa del 2026-12-31 no aparecían en adsb.lol ni en OpenSky, solo en FR24); con el transpondedor apagado no se ve en ninguna fuente gratuita; FR24 no tiene API gratuita."
  },
  "channels": {
   "presidencia-cuba": {
@@ -97,7 +91,7 @@
    "env": "CHANNEL_ALERTAS"
   },
   "vuelos-militares": {
-   "description": "Aviones militares cerca de Cuba (OpenSky)",
+   "description": "Aviones militares cerca de Cuba (adsb.lol)",
    "env": "CHANNEL_VUELOS_MILITARES"
   }
  },
