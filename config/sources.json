@@ -29,21 +29,65 @@
   "notes": "Fuente OpenSky Network (gratis). Sin credenciales funciona (anónimo), pero en GitHub Actions la IP es compartida y la cuota anónima puede agotarse: recomendado crear la cuenta gratuita de OpenSky y poner OPENSKY_CLIENT_ID/OPENSKY_CLIENT_SECRET como secretos. FlightRadar24 no tiene API gratuita; ADS-B Exchange no tiene plan gratuito (Community 10 USD/mes); por eso no se usan. El endpoint de metadatos de OpenSky ya no existe (410 Gone), así que el tipo de aeronave no se conoce desde la API: el aviso lleva el enlace de seguimiento. Solo se ven los aviones que transmiten ADS-B."
  },
  "channels": {
+  "presidencia-cuba": {
+   "description": "Presidencia de Cuba",
+   "env": "CHANNEL_PRESIDENCIA_CUBA"
+  },
+  "minrex": {
+   "description": "Cancillería de Cuba (MINREX)",
+   "env": "CHANNEL_MINREX"
+  },
+  "granma": {
+   "description": "Granma (periódico oficial)",
+   "env": "CHANNEL_GRANMA"
+  },
+  "cubadebate": {
+   "description": "Cubadebate",
+   "env": "CHANNEL_CUBADEBATE"
+  },
+  "casa-blanca-noticias": {
+   "description": "Casa Blanca — Noticias",
+   "env": "CHANNEL_CASA_BLANCA_NOTICIAS"
+  },
+  "casa-blanca-acciones": {
+   "description": "Casa Blanca — Acciones presidenciales",
+   "env": "CHANNEL_CASA_BLANCA_ACCIONES"
+  },
+  "departamento-de-estado": {
+   "description": "Departamento de Estado de EEUU",
+   "env": "CHANNEL_DEPARTAMENTO_ESTADO"
+  },
+  "embajada-eeuu-habana": {
+   "description": "Embajada de EEUU en La Habana",
+   "env": "CHANNEL_EMBAJADA_HABANA"
+  },
+  "faa": {
+   "description": "FAA (Administración Federal de Aviación)",
+   "env": "CHANNEL_FAA"
+  },
+  "dvids": {
+   "description": "DVIDS — Noticias del Departamento de Defensa",
+   "env": "CHANNEL_DVIDS"
+  },
+  "southcom": {
+   "description": "Comando Sur de EEUU (SOUTHCOM) vía DVIDS",
+   "env": "CHANNEL_SOUTHCOM"
+  },
+  "telemundo-51": {
+   "description": "Telemundo 51",
+   "env": "CHANNEL_TELEMUNDO51"
+  },
+  "ataques-militares": {
+   "description": "Ataques militares relacionados con Cuba: de EEUU a Cuba, de Cuba a EEUU o dentro de Cuba. Lo detecta el bot por palabras clave (keywords.attack) y desvía ahí el ítem como canal principal; los urgentes se copian además a #alertas",
+   "env": "CHANNEL_ATAQUES"
+  },
   "alertas": {
    "description": "Comunicados urgentes (copia adicional de los que marcan urgencia)",
    "env": "CHANNEL_ALERTAS"
   },
-  "comunicados-cuba": {
-   "description": "Comunicados del gobierno cubano (Presidencia, MINREX, Granma, Cubadebate)",
-   "env": "CHANNEL_COMUNICADOS_CUBA"
-  },
-  "eeuu-cuba": {
-   "description": "Funcionarios y gobierno de EEUU + fuentes militares oficiales",
-   "env": "CHANNEL_EEUU_CUBA"
-  },
-  "prensa-verificada": {
-   "description": "Telemundo 51 y prensa verificada",
-   "env": "CHANNEL_PRENSA"
+  "vuelos-militares": {
+   "description": "Aviones militares cerca de Cuba (OpenSky)",
+   "env": "CHANNEL_VUELOS_MILITARES"
   }
  },
  "filters": {
@@ -109,12 +153,64 @@
    "embargo petrolero",
    "corte de petroleo",
    "corte de petróleo"
+  ],
+  "attack": [
+   "ataque",
+   "ataques",
+   "ataque aereo",
+   "ataque aéreo",
+   "ataque con drones",
+   "ataque de drones",
+   "ataque militar",
+   "bombardeo",
+   "bombardeos",
+   "bombardear",
+   "misil",
+   "misiles",
+   "misiles de crucero",
+   "drones de ataque",
+   "caza f-35",
+   "cazas f-35",
+   "f-35",
+   "f35",
+   "avion de caza",
+   "avión de caza",
+   "aviones de caza",
+   "caza bombardero",
+   "cazabombardero",
+   "incursion",
+   "incursión",
+   "incursion aerea",
+   "incursión aérea",
+   "agresion militar",
+   "agresión militar",
+   "invasion",
+   "invasión",
+   "operacion militar",
+   "operación militar",
+   "ofensiva militar",
+   "ataque aereo contra",
+   "airstrike",
+   "air strike",
+   "air strikes",
+   "missile",
+   "missiles",
+   "missile strike",
+   "fighter jet",
+   "fighter jets",
+   "bombing",
+   "bombardment",
+   "invasion",
+   "incursion",
+   "military attack",
+   "military strike",
+   "cruise missile"
   ]
  },
  "note": "ALLOWLIST CERRADA. Solo estas fuentes. Nada de cuentas no oficiales, nada de reenvíos de terceros. Cada fuente tiene: type (rss = RSS directo del sitio oficial; sitemap = sitemap del sitio, usado cuando el RSS está vacío; rsshub = puente RSSHub, DESACTIVADO por defecto porque la instancia pública no es fiable), channel (canal de destino), filter (qué debe mencionar el contenido para publicarse) y verified (¿se comprobó el feed desde la red el 2026-12-31?). Las fuentes con verified=false quedan enabled=true pero el bot registra el fallo en cada ciclo; si el VPS tampoco las alcanza, se ponen enabled=false en este archivo.",
  "sources": [
   {
-   "channel": "comunicados-cuba",
+   "channel": "presidencia-cuba",
    "enabled": true,
    "filter": "cuba",
    "id": "presidencia-cuba",
@@ -127,7 +223,7 @@
    "verified": true
   },
   {
-   "channel": "comunicados-cuba",
+   "channel": "minrex",
    "enabled": true,
    "filter": "cuba",
    "id": "minrex",
@@ -140,7 +236,7 @@
    "verified": false
   },
   {
-   "channel": "comunicados-cuba",
+   "channel": "granma",
    "enabled": true,
    "filter": "cuba-us",
    "id": "granma",
@@ -153,7 +249,7 @@
    "verified": true
   },
   {
-   "channel": "comunicados-cuba",
+   "channel": "cubadebate",
    "enabled": true,
    "filter": "cuba-us",
    "id": "cubadebate",
@@ -166,7 +262,7 @@
    "verified": true
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "casa-blanca-noticias",
    "enabled": true,
    "filter": "cuba",
    "id": "whitehouse-news",
@@ -179,7 +275,7 @@
    "verified": true
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "casa-blanca-acciones",
    "enabled": true,
    "filter": "cuba",
    "id": "whitehouse-actions",
@@ -192,7 +288,7 @@
    "verified": true
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "departamento-de-estado",
    "enabled": true,
    "filter": "cuba",
    "id": "state-dept",
@@ -205,7 +301,7 @@
    "verified": false
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "embajada-eeuu-habana",
    "enabled": true,
    "filter": "cuba",
    "id": "us-embassy-havana",
@@ -218,7 +314,7 @@
    "verified": false
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "faa",
    "enabled": true,
    "filter": "cuba",
    "id": "faa",
@@ -231,7 +327,7 @@
    "verified": false
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "dvids",
    "enabled": true,
    "filter": "cuba",
    "id": "dvids-news",
@@ -244,7 +340,7 @@
    "verified": true
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "southcom",
    "enabled": true,
    "filter": "cuba",
    "id": "southcom-dvids",
@@ -257,12 +353,12 @@
    "verified": false
   },
   {
-   "channel": "prensa-verificada",
+   "channel": "telemundo-51",
    "enabled": true,
    "filter": "cuba",
    "id": "telemundo51",
    "name": "Telemundo 51",
-   "notes": "El RSS oficial (telemundo51.com/feed/) existe pero está VACÍO (0 ítems, comprobado 2026-12-31); /rss/ redirige a /feed/. Método usado: sitemap del mes en curso (verificado HTTP 200). El filtro 'cuba' usa el slug de la URL como título. Prensa verificada de Miami.",
+   "notes": "El RSS oficial (telemundo51.com/feed/) existe pero está VACÍO (0 ítems, comprobado 2026-12-31); /rss/ redirige a /feed/. Método usado: sitemap del mes en curso (verificado HTTP 200). El filtro 'cuba' usa el slug de la URL como título. El sitemap no trae descripción: el texto completo se extrae de la página del artículo (poller.fetchArticleText); las páginas de vídeo aportan al menos su og:description, escrita por la propia fuente. Prensa verificada de Miami.",
    "side": "prensa",
    "site": "https://www.telemundo51.com/",
    "type": "sitemap",
@@ -270,7 +366,7 @@
    "verified": true
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "casa-blanca-noticias",
    "enabled": false,
    "filter": "cuba",
    "id": "x-trump",
@@ -283,7 +379,7 @@
    "verified": false
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "departamento-de-estado",
    "enabled": false,
    "filter": "cuba",
    "id": "x-rubio",
@@ -296,7 +392,7 @@
    "verified": false
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "southcom",
    "enabled": false,
    "filter": "cuba",
    "id": "x-southcom",
@@ -309,7 +405,7 @@
    "verified": false
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "dvids",
    "enabled": false,
    "filter": "cuba",
    "id": "x-dod",
@@ -322,7 +418,7 @@
    "verified": false
   },
   {
-   "channel": "eeuu-cuba",
+   "channel": "dvids",
    "enabled": false,
    "filter": "cuba",
    "id": "x-jointstaff",
@@ -335,7 +431,7 @@
    "verified": false
   },
   {
-   "channel": "comunicados-cuba",
+   "channel": "presidencia-cuba",
    "enabled": false,
    "filter": "cuba",
    "id": "instagram-diazcanel",
@@ -348,7 +444,7 @@
    "verified": false
   },
   {
-   "channel": "comunicados-cuba",
+   "channel": "presidencia-cuba",
    "enabled": false,
    "filter": "cuba",
    "id": "facebook-presidencia",
@@ -361,5 +457,5 @@
    "verified": false
   }
  ],
- "version": 1
+ "version": 2
 }
