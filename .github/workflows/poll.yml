@@ -5,6 +5,16 @@
 # data/seen-flights.json) haciendo commit al repo. La primera ejecución
 # publica el backfill del 28-12-2026 en adelante (ver BACKFILL-2026-12-31.md).
 #
+# Doble ruta (desde 2026-12-31): cada ítem se publica en SU canal de origen
+# y, solo si es una agresión militar física real (ataque aéreo, bombardeo,
+# misiles, invasión, desembarco o captura de dirigentes), ADEMÁS una copia
+# en #ataques-militares. Los urgentes se copian además a #alertas.
+# Republicación única: con la entrada republish_sources se vuelven a publicar
+# UNA VEZ los ítems ya vistos de esas fuentes en su canal de origen (las
+# copias de #ataques-militares y #alertas ya existen y no se duplican).
+# Sin esa entrada, lo visto se salta como siempre: no se puede republicar
+# dos veces por accidente.
+#
 # Intervalo: 5 minutos es lo más rápido que permite GitHub Actions (su cron
 # tiene un mínimo de 5 minutos entre ejecuciones programadas). Para revisar
 # cada 1 minuto haría falta correr el bot en un VPS en vez de en Actions.
@@ -28,6 +38,10 @@ on:
         description: 'Backfill manual: publicar hasta N recientes por fuente desde 2026-12-28 (0 = solo lo nuevo)'
         required: false
         default: '0'
+      republish_sources:
+        description: 'Republicación ÚNICA: ids de fuentes (separados por coma) cuyos ítems ya vistos que en su día fueron SOLO a #ataques-militares se vuelven a publicar en SU canal de origen, p. ej. presidencia-cuba,minrex,granma,cubadebate,casa-blanca-noticias,casa-blanca-acciones,departamento-de-estado,embajada-eeuu-habana,faa,dvids,southcom. Solo origen: las copias de #ataques-militares y #alertas ya existen. Lo ya visto que ya fue a su canal no se republica (no duplica). Vacío = no republicar (ciclos normales).'
+        required: false
+        default: ''
       manual_flights:
         description: 'Avistamientos manuales de aviones militares (JSON): [{"type":"K35R","callsign":"MCF","registration":"63-8888","hex":"","altFt":28000,"speedKt":280,"track":287,"lat":21.36,"lon":-74.63,"distNm":46,"source":"FlightRadar24"}]. Se publican como embeds en #vuelos-militares, sin tocar el anti-duplicados automático.'
         required: false
@@ -68,6 +82,7 @@ jobs:
       # variable del repo CHANNEL_ATAQUES. Mientras esté vacío, los ataques
       # caen en su canal de origen para no perderse).
       CHANNEL_ATAQUES: ${{ vars.CHANNEL_ATAQUES || '' }}
+      REPUBLISH_SOURCES: ${{ inputs.republish_sources || '' }}
       MANUAL_FLIGHTS: ${{ inputs.manual_flights || '' }}
       POLL_INTERVAL_MINUTES: 5
       MAX_ITEMS_PER_SOURCE: 5
@@ -86,14 +101,23 @@ jobs:
 
       - name: Revisar fuentes y publicar
         run: |
-          if [ "${{ github.event.inputs.backfill }}" != "" ] && [ "${{ github.event.inputs.backfill }}" != "0" ]; then
+          if [ "${{ github.event.inputs.republish_sources }}" != "" ]; then
+            echo "Republicación única para: ${{ github.event.inputs.republish_sources }} (desde 2026-12-28, solo su canal de origen)"
+            node src/index.js --once --republish "${{ github.event.inputs.republish_sources }}" --backfill 150 --since 2026-12-28
+          elif [ "${{ github.event.inputs.backfill }}" != "" ] && [ "${{ github.event.inputs.backfill }}" != "0" ]; then
             echo "Backfill manual: ${{ github.event.inputs.backfill }} por fuente desde 2026-12-28"
             node src/index.js --once --backfill "${{ github.event.inputs.backfill }}" --since 2026-12-28
           elif [ ! -s data/seen.json ]; then
             echo "Primera ejecución: backfill desde 2026-12-28 (hasta 150 por fuente)"
             node src/index.js --once --backfill 150 --since 2026-12-28
           else
-            node src/index.js --once
+            # Ciclo normal: --since 2026-12-28 es un cortafuegos anti-contenido
+            # viejo. Sin él, el bot publicaba cualquier ítem del sitemap de
+            # diciembre que aún no hubiera visto, por viejo que fuera (así se
+            # colaron en la ejecución #5 cinco historias de Telemundo del 1-3
+            # de diciembre). El bot cubre la crisis desde el 28-12-2026; nada
+            # anterior a esa fecha se publica.
+            node src/index.js --once --since 2026-12-28
           fi
 
       - name: Guardar lo visto (commit)
