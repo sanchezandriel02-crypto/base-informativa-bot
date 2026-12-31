@@ -1,10 +1,10 @@
 {
   "ae2709": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798754229900,
     "lastSeen": 1798754229900,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "C2311",
     "registration": "2311",
     "type": "CN35",
@@ -69,6 +69,24 @@
     "speedKt": null,
     "track": null,
     "distNm": 171.3,
+    "source": "adsb.lol"
+  },
+  "ae05ae": {
+    "status": "in-zone",
+    "firstSeen": 1798756140966,
+    "lastSeen": 1798756140966,
+    "goneAt": null,
+    "missedCycles": 0,
+    "callsign": "",
+    "registration": "63-8871",
+    "type": "K35R",
+    "model": "KC-135R Stratotanker",
+    "lat": 25.870335,
+    "lon": -79.244068,
+    "altFt": 34000,
+    "speedKt": 405,
+    "track": 288,
+    "distNm": 198.1,
     "source": "adsb.lol"
   }
 }
