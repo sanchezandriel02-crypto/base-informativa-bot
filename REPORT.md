@@ -63,18 +63,18 @@ Comando: `node src/index.js --dry-run --once --limit 3` (repetido en 3 ciclos tr
 
 1. **Token del bot: NO va en el `.env`.** Va como secreto `DISCORD_TOKEN` del repositorio de GitHub (Settings → Secrets and variables → Actions → New repository secret). Lo coloca el agente principal por navegador, nunca por chat. Sin ese secreto el workflow no puede publicar.
 2. **Cuenta gratuita de GitHub** (si no tiene una) y crear el repositorio `base-informativa-bot` (público, recomendado) con este código. Ver el paso a paso en el README, sección «Hosting gratis con GitHub Actions».
-3. **Canal #vuelos-militares por crear** en el servidor (tarea de navegador) y su ID como variable del repo `CHANNEL_VUELOS_MILITARES`. Sin él, el bot salta los avisos de vuelos sin fallar.
-4. **(Opcional, recomendado) Cuenta gratuita de OpenSky** para los vuelos militares (secretos `OPENSKY_CLIENT_ID` y `OPENSKY_CLIENT_SECRET`). Sin ella funciona en modo anónimo, pero en GitHub la IP es compartida y la cuota anónima puede agotarse.
+3. **Canal #vuelos-militares** en el servidor: ya creado el 2026-12-31 (ID 1588139555641499790, variable del repo `CHANNEL_VUELOS_MILITARES`). Sin él, el bot salta los avisos de vuelos sin fallar.
+4. **(Ya no hace falta) Cuenta de OpenSky:** la fuente de vuelos pasó a adsb.lol el 2026-12-31 (gratis, sin clave). Los secretos `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET`, si existen en el repo, ya no se usan y se pueden borrar.
 5. **Reintentar desde GitHub Actions** las fuentes no verificadas (MINREX, Departamento de Estado, Embajada en La Habana, FAA, southcom.mil): si allí responden, se pone `verified: true` en `config/sources.json`; si no, `enabled: false`. El VPS ya no hace falta para esto: el hosting elegido es GitHub Actions.
 
 ## Actualización 2026-12-31 (tarde): hosting gratis, backfill 28–31 y vuelos militares
 
 ### Hosting elegido: GitHub Actions (gratis, sin VPS)
 
-- Workflow en `.github/workflows/poll.yml`: cron cada 15 min + ejecución manual con backfill. Persiste lo visto (`data/seen.json`, `data/seen-flights.json`) con commit al repo y un heartbeat diario (`data/last-run.json`) para que GitHub no desactive el cron a los 60 días sin actividad.
+- Workflow en `.github/workflows/poll.yml`: cron cada 5 min + ejecución manual con backfill. Persiste lo visto (`data/seen.json`, `data/seen-flights.json`) con commit al repo y un heartbeat diario (`data/last-run.json`) para que GitHub no desactive el cron a los 60 días sin actividad.
 - Cambios para que funcione: `src/index.js` ahora lee también las variables del entorno del proceso (el workflow pasa los secretos/variables sin escribir `.env`); `.gitignore` ya NO ignora `data/seen.json` (antes sí: con Actions eso habría hecho que republicara todo en cada ciclo).
 - Evaluadas y descartadas: Cloudflare Workers (habría que reescribir el bot: no corre discord.js) y Netlify Scheduled Functions (habría que añadir otro almacén para lo visto). Ambas viables, pero con más fricción.
-- Coste: 0 con repo público (Actions ilimitadas). En repo privado el plan gratis da 2.000 min/mes y 96 ejecuciones/día lo superan: habría que pasar el cron a cada hora.
+- Coste: 0 con repo público (Actions ilimitadas). En repo privado el plan gratis da 2.000 min/mes y 288 ejecuciones/día lo superan: habría que pasar el cron a cada hora.
 
 ### Backfill 28–31 de diciembre (dry-run)
 
@@ -82,16 +82,16 @@ Comando: `node src/index.js --dry-run --once --limit 3` (repetido en 3 ciclos tr
 - **Resultado: 132 ítems se publicarían** (55 de ellos urgentes → también a #alertas; 187 mensajes en total en la primera ejecución). Por canal: #prensa-verificada 99, #comunicados-cuba 27, #eeuu-cuba 6. Por día: 28 dic 36, 29 dic 37, 30 dic 47, 31 dic 12. Por fuente: Telemundo 51 (99), Granma (13), Presidencia (7), Cubadebate (7), Casa Blanca Noticias (4), Casa Blanca Acciones (1), SOUTHCOM vía DVIDS (1). Lista exacta en `BACKFILL-2026-12-31.md`.
 - **Corrección del lector de sitemaps** (`src/poller.js`): los artículos de Telemundo que son vídeos no traen `<lastmod>` pero sí `<video:publication_date>`; ahora se usa esa fecha como respaldo. Antes 138 ítems quedaban sin fecha; ahora todos tienen fecha.
 - **Lo que NO se pudo recuperar:** MINREX (corta la conexión), Departamento de Estado (feed vacío), Embajada en La Habana (403), FAA (403), Granma solo llega al 29-12 y Cubadebate al 30-12 (lo del 28-12 ya salió de sus feeds), DVIDS solo 1 ítem con Cuba en la ventana, y X/Instagram/Facebook sin cobertura sin pagar. Detalle en `BACKFILL-2026-12-31.md`.
-- La primera ejecución real (o del workflow) usa `--backfill 150 --since 2026-12-28`: publica los 132 y a partir de ahí solo lo nuevo cada 15 minutos.
+- La primera ejecución real (o del workflow) usa `--backfill 150 --since 2026-12-28`: publica los 132 y a partir de ahí solo lo nuevo cada 5 minutos.
 
 ### Vuelos militares cerca de Cuba (nuevo módulo)
 
 - Código: `src/flights.js` + `src/poster.js` (`buildFlightEmbed`/`postFlight`), config en `config/sources.json` → `flights`.
-- Fuente: **OpenSky Network** (gratis). Zona: 200 millas náuticas (~370 km) desde la costa de Cuba (bbox lat 16,4–26,7, lon −88,6–−70,4; ~187 grados² = 3 créditos por consulta; 96 consultas/día = 288 créditos/día; anónimo 400/día, cuenta gratuita 4.000/día por OAuth2). Detección por indicativo militar (RCH, CNV, PAT, SAM, SPAR, JOSA, VV, RFR, RRR, CTM, BAF). Anti-spam: un avión se avisa una sola vez; reaviso solo si desaparece más de 24 h (`data/seen-flights.json`).
-- Aviso en **#vuelos-militares** (canal por crear): indicativo, altitud, velocidad, posición, rumbo y enlace de seguimiento. Tipo de aeronave: «no disponible» (el endpoint de metadatos de OpenSky ya no existe, 410 Gone).
+- Fuente: **adsb.lol** (`https://api.adsb.lol/v2/mil`, gratis, sin clave). Zona: 200 millas náuticas (~370 km) desde la **costa** de Cuba (distancia al punto más cercano de una lista de puntos de la costa en `src/flights.js`; el bbox antiguo dejaba fuera aviones al norte de Cuba que sí estaban a menos de 200 mn de la costa). Detección: `/v2/mil` ya solo devuelve militares que transmiten ADS-B, con tipo de aeronave; **no hace falta el indicativo** (un militar sin indicativo también se avisa; la lista de prefijos de `callsignPrefixes` queda como referencia secundaria). Anti-spam: un avión se avisa una sola vez; el estado vive en `data/seen-flights.json` (retención 7 días).
+- Aviso en **#vuelos-militares** (canal creado, ID 1588139555641499790): **embed con todos los datos** (modelo, indicativo, matrícula/hex, altitud, velocidad, rumbo, posición, distancia a la costa en mn, tiempo estimado hasta la costa y tiempo detectado en la zona) y la **foto del modelo subida como PNG adjunto** (`assets/flights/`, un PNG por tipo + genérico). Sin enlace ni campo de seguimiento en vivo: no es rastreo 24/7.
 - **Prueba en seco (2026-12-31 ~05:02 EST): 19 aviones en la zona, 0 militares.** En ese momento solo había tráfico civil (AAL, DAL, UAL, JBU…). Detección de indicativos comprobada 18/18 en pruebas unitarias.
 - **Límites honestos:** FlightRadar24 no tiene API gratuita; ADS-B Exchange no tiene plan gratuito (Community 10 USD/mes). OpenSky solo ve aviones que transmiten ADS-B con indicativo militar; los que llevan el transpondedor apagado o usan indicativo civil no aparecen. No es un radar.
-- Variables: `CHANNEL_VUELOS_MILITARES` (vacía hasta crear el canal), `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` (opcionales, cuenta gratuita).
+- Variables: `CHANNEL_VUELOS_MILITARES` (canal creado, ID 1588139555641499790). `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` ya no se usan (fuente cambiada a adsb.lol el 2026-12-31; ver la actualización al final de este informe).
 
 ## Actualización 2026-12-31 (noche): texto completo + botón Verificar, #ataques-militares y canal por fuente
 
@@ -133,3 +133,60 @@ Comando: `node src/index.js --dry-run --once --limit 3` (repetido en 3 ciclos tr
 6. **Resetear `data/seen.json` en el repo** (vaciarlo o borrarlo, por ejemplo desde la web de GitHub: abrir el archivo → botón de papelera → Commit). Es imprescindible: la primera ejecución ya marcó los 132 ítems como vistos, y el bot salta los ítems vistos antes de mirar el backfill; solo poner el input `backfill` NO basta. Con `seen.json` vacío, la siguiente ejecución (programada o manual) hace el backfill sola.
 7. **Republicar**: Actions → «Publicar noticias (Base Informativa)» → Run workflow → poner `backfill` = 150 (y `since` = 2026-12-28). Publica los 131 ítems con el formato nuevo en sus canales (100 a #ataques-militares, 31 a #telemundo-51, 93 copias a #alertas). Verificar que la ejecución sale en verde y que los mensajes llegan con texto completo + botón Verificar.
 - **Orden:** purgar y borrar los canales viejos PRIMERO, y resetear `seen.json` DESPUÉS (si se resetea antes, la siguiente ejecución programada republicaría en canales aún sucios).
+
+## Actualización 2026-12-31 (madrugada): vuelos con adsb.lol, embed + foto PNG, transpondedor y revisión cada 5 minutos
+
+### Por qué se cambió la fuente
+
+OpenSky no veía los aviones que FlightRadar24 sí mostraba: el 2026-12-31 ~05:59 EST, FR24 mostraba un KC-135R (matrícula 63-8888, indicativo MCF) haciendo círculos al este de Cuba cerca de Moa, y OpenSky devolvía 0 militares en la zona. Además OpenSky no da el tipo de aeronave (su endpoint de metadatos ya no existe, 410 Gone) y su cuota anónima fallaba desde GitHub Actions (429, IP compartida). **OpenSky queda eliminado del código** (no se mantiene como respaldo: complicaba el código sin aportar nada que adsb.lol no dé mejor).
+
+### Fuente nueva: adsb.lol
+
+- `https://api.adsb.lol/v2/mil` (gratis, sin clave, timeout 20 s): lista mundial de aviones militares que transmiten ADS-B, con tipo ICAO (`t`: K35R, C17, C130, P8, RQ4…), indicativo (`flight`, puede venir vacío), matrícula (`r`), hex ICAO24, lat/lon, altitud, velocidad, rumbo y squawk. El endpoint `/v2/lat/{lat}/lon/{lon}/dist/{dist}` tiene tope de 250 mn (403 si se pasa): no se usa; se descarga `/v2/mil` y se filtra en el bot.
+- **Zona: 200 mn desde la costa** (`flights.js`, `CUBA_COAST_POINTS`, 17 puntos; haversine al punto más cercano). No se usa solo el bbox: un avión al norte de Cuba (p. ej. el C-17 RCH154 a 242,5 mn) puede estar a menos de 200 mn de la costa y el bbox lo dejaba fuera; con la distancia a la costa se mide bien.
+- **Detección sin indicativo:** un militar sin indicativo (hex en `/v2/mil`) también se detecta. La lista de 22 prefijos de indicativo (`callsignPrefixes` en `config/sources.json`) queda como referencia secundaria, no como filtro.
+- **Modelo:** mapeo de códigos a nombre completo (`MODEL_NAMES` en `src/flights.js`: K35R → KC-135R Stratotanker, C17 → C-17 Globemaster III, C130 → C-130 Hercules, C30J → C-130J Super Hercules, C27J → C-27J Spartan, C295 → C-295, P8 → P-8A Poseidon, RQ4 → RQ-4 Global Hawk, RC135 → RC-135 Rivet Joint, U2 → U-2 Dragon Lady, E3 → E-3 Sentry (AWACS), E6 → E-6B Mercury, KC46 → KC-46 Pegasus, E4 → E-4B Nightwatch, Q9 → MQ-9 Reaper, B350 → Beechcraft King Air 350, TUCR → A-29 Super Tucano; desconocido → «Tipo <código>»).
+
+### Formato del aviso: embed + foto PNG adjunta, un solo mensaje
+
+- Cada avión se publica **una sola vez, en un solo mensaje**: un **embed de Discord** (no un mensaje de texto normal) con modelo, indicativo, matrícula/hex, altitud, velocidad, rumbo, posición, distancia a la costa (mn), tiempo estimado hasta la costa a la velocidad actual y tiempo detectado en la zona. **Sin enlace ni campo de seguimiento en vivo**: no es rastreo 24/7.
+- **Foto:** el bot sube automáticamente el PNG del modelo como archivo adjunto (`AttachmentBuilder`) y lo muestra en el embed con `attachment://`. Los PNG viven en el repo, en `assets/flights/` (K35R, C17, C130, P8, RQ4, RC135, U2, E3, E6, KC46, E4, TUCR y `generic.png` como fallback), convertidos desde fotos de Wikimedia Commons (dominio público, del Departamento de Defensa de EEUU; procedencia en `assets/flights/README.md`). Si el tipo no tiene PNG propio, se usa el genérico. Las fotos se suben al repo una vez; en cada ciclo el bot solo adjunta el PNG que corresponde al tipo detectado.
+- **Transpondedor apagado/encendido (sustituye la regla anterior de «reaviso solo si desaparece más de 24 h»):** el estado de cada avión vive en `data/seen-flights.json` (`in-zone` / `gone-pending` / `gone`, con última posición, altitud, velocidad, rumbo y hora de última vista; retención 7 días). Si un avión desaparece, se confirma en **2 revisiones seguidas** (~10 min con el ciclo de 5 min) y entonces se publica «apagó el transpondedor» con la **última ubicación conocida** y toda la información que se tenga (se aclara que también pudo salir del radio de 200 mn). Si vuelve a transmitir, se publica «encendió el transpondedor» con la ubicación donde reapareció, el modelo, la matrícula y toda la información. La reaparición siempre se avisa con su mensaje propio.
+
+### Intervalo: cada 5 minutos
+
+- Cron de `.github/workflows/poll.yml`: `'*/15 * * * *'` → `'*/5 * * * *'` (afecta a noticias y vuelos juntos). 5 minutos es lo más rápido que permite GitHub Actions (mínimo de 5 minutos entre ejecuciones programadas); **para revisiones cada 1 minuto haría falta correr el bot en un VPS** en vez de en GitHub Actions. La concurrencia ya está con `cancel-in-progress: false`: si una ejecución tarda más de 5 minutos, GitHub encola la siguiente sin solaparse.
+- La confirmación de desaparición del transpondedor en 2 revisiones seguidas pasa de ~30 min a ~10 min con este intervalo.
+
+### Avistamientos manuales (solo visibles en FR24)
+
+- Entrada nueva `manual_flights` en `workflow_dispatch` de `poll.yml` (variable de entorno `MANUAL_FLIGHTS`): un JSON con una lista de avistamientos — `type`, `callsign`, `registration`, `hex`, `altFt`, `speedKt`, `track`, `lat`, `lon`, `distNm` (opcional, se calcula a la costa si no viene), `source` (por defecto «FlightRadar24»). Cada uno se publica con el **mismo embed (con su PNG)** en #vuelos-militares, sin tocar el anti-duplicados de los detectados automáticamente. Se procesa en `src/index.js` (`manualToFlight`); si `MANUAL_FLIGHTS` trae JSON inválido o un avistamiento sin lat/lon, se registra el error y no se publica nada (no rompe el ciclo).
+- JSON listo para republicar como embeds los 2 KC-135R de Moa del 2026-12-31 (publicados antes como mensajes de texto con enlace a la foto; estos son los mismos datos, en formato embed con PNG adjunto):
+  ```json
+  [{"type":"K35R","callsign":"MCF","registration":"63-8888","hex":"","altFt":28000,"speedKt":280,"track":287,"lat":21.36,"lon":-74.63,"distNm":46,"source":"FlightRadar24"},{"type":"K35R","callsign":"","registration":"64-14840","hex":"ae0272","altFt":23975,"speedKt":230,"track":122,"lat":21.16,"lon":-74.78,"distNm":32,"source":"FlightRadar24"}]
+  ```
+
+### Verificación (2026-12-31 ~06:30 EST)
+
+- Sintaxis OK: `node --check` en `src/flights.js`, `src/poster.js`, `src/index.js`; `config/sources.json` válido; `poll.yml` YAML válido (cron 5 min, entrada `manual_flights`, sin OPENSKY).
+- **Máquina de estados probada con fetch simulado (5 ciclos):** detección de 2 aviones (fresh), silencio en el 2.º ciclo (sin reaviso), 1.ª falta sin aviso (gone-pending), 2.ª falta con aviso «apagó el transpondedor» (con última posición), reaparición con aviso «encendió el transpondedor». Los 4 embeds (detected/gone/back/manual) renderizan con todos los campos, `attachment://<png>` y el PNG existiendo en disco; tipo desconocido → `generic.png`.
+- **Dry-run real contra adsb.lol (2026-12-31 ~06:33 EST): 73 militares en el mundo, 0 dentro de 200 mn de Cuba.** En ese momento el más cercano era el KC-135R hex ae07bb a 279,4 mn (al norte, cerca de Florida), seguido del C-17 RCH154 (ae20c7) a 285,0 mn y del KC-135R ae0506 a 398,8 mn. El A-29 Super Tucano dominicano (FAD7507) que a las ~06:19 EST estaba a 182,8 mn ya no aparecía en la lista. **Los 2 KC-135R de Moa (63-8888 y 64-14840) ya no están cerca de Moa: se desplazaron al norte y están fuera del radio; solo FR24 los veía en la zona.** Con el radio de 200 mn, el bot no los avisaría ahora mismo; para verlos también habría que ampliar el radio (decisión del propietario, no aplicada).
+- Dry-run completo `node src/index.js --dry-run --once --limit 1` con `CHANNEL_VUELOS_MILITARES` configurado: ciclo completo OK (7 ítems de noticias con límite 1 + sección de vuelos con el log nuevo + los 2 avistamientos manuales renderizados como embeds). Corrección encontrada y aplicada en esa prueba: sin canal de vuelos configurado, los avistamientos manuales se registraban como «se saltan» pero se seguían renderizando; ahora se saltan de verdad.
+
+### Límites honestos (actualizados)
+
+- **adsb.lol tampoco lo ve todo.** Los 2 KC-135R de Moa del 2026-12-31 no aparecían en adsb.lol `/v2/mil` ni en OpenSky: solo FR24 los veía en la zona. Cada red de ADS-B depende de sus propios receptores cerca de Cuba; si ningún receptor de adsb.lol cubre la zona, el avión no sale en la lista aunque transmita. Por eso existen los avistamientos manuales.
+- **Con el transpondedor apagado no se ve en ninguna fuente gratuita** (ni adsb.lol, ni OpenSky, ni FR24): el bot solo puede registrar que desapareció y que volvió a aparecer, con la última/primera ubicación.
+- **FR24 no tiene API gratuita** y el bot no puede ver lo que solo FR24 ve. ADS-B Exchange tampoco tiene plan gratuito (Community 10 USD/mes).
+
+### Archivos cambiados (listos para re-subir al repo)
+
+- `src/flights.js` (reescrito: fuente adsb.lol, distancia a la costa, modelo por tipo, máquina de estados in-zone/gone-pending/gone con confirmación en 2 revisiones)
+- `src/poster.js` (embed de vuelo con foto adjunta: `buildFlightEmbed`, `postFlight`, `renderFlight`, `flightPhotoPath`, `FLIGHT_PHOTOS`)
+- `src/index.js` (sección de vuelos reescrita con los 3 eventos, entrada `MANUAL_FLIGHTS` + `manualToFlight`, `POLL_INTERVAL_MINUTES` 5, sin OpenSky)
+- `config/sources.json` (sección `flights`: fuente adsb.lol, sin bbox, `stateRetentionHours: 168`, notas actualizadas; lista de prefijos conservada)
+- `.github/workflows/poll.yml` (cron `'*/5 * * * *'`, entrada `manual_flights`, `MANUAL_FLIGHTS`, `POLL_INTERVAL_MINUTES: 5`, fuera `OPENSKY_*`)
+- `.env.example` (fuera la sección OpenSky, `POLL_INTERVAL_MINUTES=5`)
+- `assets/flights/` (13 PNG: `k35r.png`, `c17.png`, `c130.png`, `p8.png`, `rq4.png`, `rc135.png`, `u2.png`, `e3.png`, `e6.png`, `kc46.png`, `e4.png`, `tucr.png`, `generic.png`, 6.568.474 bytes en total; + `assets/flights/README.md` con la procedencia)
+- `README.md` y `REPORT.md` (este informe)
+- Sin tocar: el token (no está en ningún archivo); `src/store.js`, `.env` (token vacío, sin cambios), `BACKFILL-2026-12-31.md`.
