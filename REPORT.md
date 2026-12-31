@@ -190,3 +190,93 @@ OpenSky no veía los aviones que FlightRadar24 sí mostraba: el 2026-12-31 ~05:5
 - `assets/flights/` (13 PNG: `k35r.png`, `c17.png`, `c130.png`, `p8.png`, `rq4.png`, `rc135.png`, `u2.png`, `e3.png`, `e6.png`, `kc46.png`, `e4.png`, `tucr.png`, `generic.png`, 6.568.474 bytes en total; + `assets/flights/README.md` con la procedencia)
 - `README.md` y `REPORT.md` (este informe)
 - Sin tocar: el token (no está en ningún archivo); `src/store.js`, `.env` (token vacío, sin cambios), `BACKFILL-2026-12-31.md`.
+
+## Actualización 2026-12-31 (mediodía): doble ruta, definición estrecha de ataque, filtro duro de Telemundo, SOUTHCOM por unidad DVIDS y republicación única
+
+### Qué pidió Mr Sanchez (2026-12-31 ~06:54–06:56 EST)
+
+1. Publicar en sus canales los datos de las fuentes con canales vacíos (DVIDS, FAA, Embajada, Departamento de Estado, Casa Blanca Acciones, Casa Blanca Noticias, Cubadebate, Granma, MINREX, Presidencia), que habían quedado vacías porque sus ítems se desviaban a #ataques-militares o porque el feed fallaba.
+2. Telemundo 51 publicaba noticias sin relación con Cuba (ejemplo: una madre arrestada por ICE). Solo se publica lo relacionado con Cuba y con los ataques / la crisis Cuba-EEUU.
+3. #ataques-militares es un canal de ALERTA, solo para agresión militar física real contra Cuba (ataque aéreo, bombardeo, misiles, invasión del espacio aéreo, invasión o desembarco, captura de dirigentes). No van ahí planes, declaraciones, opiniones, análisis, sanciones, reacciones diplomáticas ni movimientos generales: eso va a su canal de origen.
+4. #southcom también estaba vacío y es lo que más le interesa: todo lo que SOUTHCOM haya publicado del 28 al 31 de diciembre.
+
+### Doble ruta (cambio de enrutado)
+
+- Antes: un ítem de ataque se desviaba a #ataques-militares y **no** iba a su canal de origen. Por eso 6 canales por fuente quedaron vacíos.
+- Ahora: cada ítem va **siempre a su canal de origen** y, solo si es ataque real según la definición estrecha, **además** una copia en #ataques-militares. Las copias urgentes a #alertas se mantienen como estaban.
+- Implementación (`src/index.js`): `resolveDestination` sustituida por `resolveDestinations` (devuelve una lista). El ataque real se decide solo por el titular (`isRealAttack` en `src/filter.js`); la urgencia se sigue decidiendo con el texto completo. Si `CHANNEL_ATAQUES` está vacío, el ítem va solo a origen y se avisa en el log.
+- #ataques-militares no pierde nada de lo que ya tiene: la republicación no toca ese canal y no se borra ningún mensaje.
+
+### Definición estrecha de ataque real (`isRealAttack`, solo por titular)
+
+Se decide solo por el titular a propósito: el cuerpo de reacciones, análisis y declaraciones también menciona el ataque. Reglas: si el titular encuadra la pieza como plan, declaración, reacción, opinión, análisis, sanciones, protesta, celebración, discurso o testimonio, no es ataque real aunque mencione el hecho. Si no hay exclusión, el titular debe anunciar el hecho físico (ataque, ataque aéreo, bombardeo, lanzamiento de misiles, invasión, incursión aérea, desembarco, etc.). «Agresión» sola no califica; «F-35» solo no califica; «misil» solo no califica. La captura/detención solo cuenta si en el titular hay verbo de captura/detención **y** un dirigente. La hoja informativa de la Casa Blanca no califica (anuncia una acción/decisión, no el hecho físico); «Trump confirma ataque militar en Cuba» sí califica (el titular anuncia el hecho). Limitación aceptada: si un ataque real se anuncia con un titular neutro que no contiene el hecho físico, no entrará en #ataques-militares (sí irá a su canal de origen). Se prefiere un canal de alerta estricto antes que inundarlo.
+
+**Resultado en la ventana 28–31 dic:** de los 99 ítems que hoy están en #ataques-militares, solo **3 seguirían calificando** y **96 dejarían de calificar** (van a sus canales de origen con la republicación). Los 3 que califican son de Telemundo 51: «trump confirma ataque militar en cuba» (28 dic), «ataque de eeuu a cuba los 32 minutos entre la orden de trump y las explosiones» (28 dic) y «impactantes destellos y fuertes detonaciones camara de seguridad registra lo ocurrido durante el ataque a la habana» (29 dic). **No se borra nada**: la limpieza del canal queda pendiente de la decisión de Mr Sanchez. Advertencia: los 99 ítems ocuparon 142 mensajes de Discord (división en partes); el número exacto de mensajes que dejarían de calificar no puede contarse desde aquí sin revisar el canal en vivo.
+
+### Filtro endurecido de Telemundo 51 (`cuba-crisis`)
+
+- Causa raíz: Telemundo 51 se lee por sitemap mensual (su RSS está vacío). El sitemap de diciembre tiene 1185 URLs y no trae título ni descripción; el filtro solo ve el título derivado del slug y un resumen vacío. Con el filtro antiguo (`cuba`) bastaba que el slug contuviera «cubano», «cubana», «habana» o «diaz-canel». Así pasó la historia de la madre cubana cuyo hijo fue detenido por ICE (el slug contiene «cubana»).
+- Además, los ciclos normales no tenían fecha mínima: cualquier ítem de diciembre aún no visto podía publicarse semanas después. Así se publicaron en la ejecución #5 cinco ítems del 1–3 de diciembre (2 detenciones por ICE, 1 pintura cubana en Miami, 1 cobro de basura, 1 buque hundido). **Ya están publicados en #telemundo-51; no se han borrado.** También se publicaron después, por ciclos normales con el filtro viejo, otros 5 ítems de Telemundo que el filtro nuevo bloquearía (entre ellos uno de cocina cubano-americana y dos de una avioneta lanzando panfletos sobre La Habana). En total, **10 ítems de Telemundo publicados con el filtro viejo no pasarían el filtro nuevo**; su borrado queda pendiente de la decisión de Mr Sanchez.
+- Filtro nuevo `cuba-crisis` (`src/filter.js`, `passesFilter`): menciona Cuba **y** además un término de EEUU (`keywords.cubaUs`, al que se añadió `faa`), de crisis (`keywords.crisis`, ampliada con `crisis`, `atacad`, `detonacion`, `explosion`, `amenaza de drones`, `intervencion militar`) o de urgencia (`keywords.urgent`). Las demás fuentes no se tocan: Granma y Cubadebate siguen con `cuba-us`, el resto con `cuba`.
+- Efecto en la ventana 28–31 dic: Telemundo pasa de 98 a 78 ítems (20 bloqueados). Los 7 ítems de crisis recuperados con los términos añadidos: la restricción del espacio aéreo por la FAA, la amenaza de drones, la tensión en Cayo Hueso, la reacción del exilio a la intervención militar, el miedo cerca de la zona atacada, las detonaciones relatadas por Camila Acosta y el vídeo de las explosiones. Quedan fuera, como limitación aceptada del filtro por slug, piezas de crisis cuyo slug no trae término de crisis (viajes Miami–Cuba cancelados, celebraciones en el Versailles y en la Pequeña Habana, protestas del exilio, el explicador del cobalto, el directo «minuto a minuto»).
+
+### SOUTHCOM por su propio feed de unidad
+
+- La URL anterior, `https://www.dvidshub.net/rss/unit/SOUTHCOM`, **no filtraba por unidad**: devolvió 422 ítems generales de DVIDS, 0 menciones de SOUTHCOM. El único «ítem SOUTHCOM» del backfill era en realidad «Stars and Stripes Frontline Headlines: December 30, 2026», un audio genérico de DVIDS, no un comunicado de SOUTHCOM. Se fue a #ataques-militares por la regla antigua y no se puede recuperar a #southcom desde el feed nuevo (no es un ítem de la unidad).
+- Feed correcto: **`https://www.dvidshub.net/rss/unit/327`** (título del canal: «DVIDS Unit RSS Feed: U.S. Southern Command», 38 ítems). Fuente `southcom-dvids` en `config/sources.json`: URL cambiada, filtro `none` (a #southcom va todo lo que publica la unidad, sin exigir mención de Cuba), `verified: true`.
+- En la ventana 28–31 dic solo hay **1 ítem** de SOUTHCOM: «Supporting Daily Operations at Naval Station Guantanamo Bay» (2026-12-30 20:06 EST, foto de operaciones diarias en Guantánamo). Va a #southcom como ítem fresco (no es ataque real, no lleva copia a #ataques-militares). Riesgo conocido: el feed de unidad incluye imágenes y series de fotos; en el futuro podrían publicarse varias imágenes parecidas como ítems separados.
+- southcom.mil directo sigue dando 403 desde esta red; DVIDS unidad 327 es la vía.
+
+### Auditoría de feeds que fallaban (reintentado en vivo 2026-12-31 ~12:40 EST)
+
+- **MINREX** (`https://cubaminrex.cu/feed/`): sigue fallando, `fetch failed` (conexión cortada).
+- **Embajada de EEUU en La Habana** (`https://cu.usembassy.gov/feed/`): sigue fallando, `fetch failed`.
+- **FAA** (`https://www.faa.gov/newsroom/rss`): HTTP 403, Akamai Access Denied.
+- **Departamento de Estado** (`https://www.state.gov/feed/`): HTTP 200 pero feed vacío, 0 ítems.
+- **DVIDS News** (`https://www.dvidshub.net/rss/news`): HTTP 200, 20 ítems, 0 menciones de Cuba y 0 de SOUTHCOM en los más recientes.
+- Conclusión: mientras esos 4 feeds no respondan, sus canales no reciben nada por RSS. La republicación los incluye por si vuelven, pero publicará 0 de ellos hasta que el feed responda. No hay nada que el bot pueda hacer por su cuenta: es el feed de origen el que falla o está vacío.
+
+### Republicación única (mecanismo nuevo)
+
+- Entrada manual del workflow **`republish_sources`** (en `.github/workflows/poll.yml`, `workflow_dispatch`), variable de entorno `REPUBLISH_SOURCES`, argumento CLI `--republish a,b,c`. Valor a usar:
+  ```
+  presidencia-cuba,minrex,granma,cubadebate,casa-blanca-noticias,casa-blanca-acciones,departamento-de-estado,embajada-eeuu-habana,faa,dvids,southcom
+  ```
+  Dejar `backfill` en `0`; la rama de republicación ya pasa internamente `--backfill 150 --since 2026-12-28`. Comando equivalente en local:
+  ```bash
+  node src/index.js --once --republish presidencia-cuba,minrex,granma,cubadebate,casa-blanca-noticias,casa-blanca-acciones,departamento-de-estado,embajada-eeuu-habana,faa,dvids,southcom --backfill 150 --since 2026-12-28
+  ```
+- Qué hace: para las fuentes listadas, los ítems ya vistos **que en su día fueron SOLO a #ataques-militares** (regla ancha vieja, reproducida por `isBroadAttack` con la lista **congelada** `keywords.attackOld`) se vuelven a publicar en **su canal de origen**, sin copia a #ataques-militares ni a #alertas (esas copias ya existen). Lo ya visto que ya fue a su canal de origen se salta (log «Ya estaba en su canal de origen, no se republica»): así no se duplica. **Telemundo 51 no está en la lista**: sus 31 ítems ya están en su canal y no se republican.
+- Sin esa entrada, lo visto se salta como siempre: no se puede republicar dos veces por accidente. La republicación es de una sola vez: después de ejecutarla, la entrada debe dejarse vacía en las siguientes ejecuciones manuales (los ciclos programados nunca la usan).
+- Detalle que se corrigió durante la verificación: la primera versión de `isBroadAttack` usaba la lista `crisis` enriquecida (con `crisis`, `atacad`, etc.), y eso habría republicado la noticia de Greta Thunberg en #cubadebate aunque ya estaba allí (el bot en vivo la publicó en su canal con la regla vieja). Se separó la lista congelada `attackOld` y se añadió una prueba que lo bloquea. La simulación final confirma que Greta se salta.
+- Cortafuegos de fecha: los ciclos normales ahora pasan siempre `--since 2026-12-28`, para que no vuelvan a publicar ítems viejos aún no vistos (como los 5 de Telemundo del 1–3 de diciembre).
+- **No recuperables por RSS** (salieron del feed y no se pueden republicar; quedan solo en #ataques-militares): 4 de Casa Blanca Noticias, 1 de Casa Blanca Acciones, 1 de Cubadebate («Socialistas Democráticos de EE.UU condenan inequívocamente actos ilegales de guerra contra Cuba y genocida bloqueo», 2026-12-30) y el audio de Stars and Stripes (no era un ítem de SOUTHCOM). Total: 7 ítems.
+
+### Verificación (2026-12-31 ~12:43 EST)
+
+- Sintaxis OK: `node --check` en `src/index.js`, `src/filter.js`, `src/poller.js`, `src/poster.js`, `src/flights.js`, `src/store.js`; `config/sources.json` JSON válido; `poll.yml` YAML válido (entrada `republish_sources`, rama de republicación, `--since 2026-12-28` en la rama normal).
+- **Pruebas unitarias nuevas `tests/test-filters.js`: 57 pruebas, todas en verde.** Cubren: historias de ICE y locales bloqueadas por `cuba-crisis`; historias de crisis que sí pasan (incluidas las 7 recuperadas con los términos añadidos); filtro `none` de SOUTHCOM; titulares que sí son ataque real; planes, declaraciones, reacciones, análisis, sanciones, predicciones, testimonios y la hoja informativa que no lo son; captura de Díaz-Canel como ataque real; detenido por ICE sin dirigente como no ataque; y la regla ancha congelada (`isBroadAttack`) con el caso Greta.
+- **Bug anterior verificado:** `maxPerSource` está definido en `pollCycle()` y en `main()`; el `ReferenceError: maxPerSource is not defined` de la ejecución #4 no puede repetirse por esa vía.
+- **Dry-run de la ventana completa con reglas nuevas** (`node src/index.js --dry-run --once --since 2026-12-28`, `seen.json` vacío, restaurado después): **111 ítems** (antes 131 con las reglas viejas). Por canal: #Presidencia de Cuba 7, #Granma 13, #Cubadebate 7, #Casa Blanca — Noticias 4, #Casa Blanca — Acciones 1, #SOUTHCOM 1, #Telemundo 51 78, #Ataques militares 3 (copias), #Alertas 87 (copias). Ataques reales: **3**; solo a su canal de origen: **108**. En revisión: 1 (el vídeo de Telemundo sin texto, sigue sin publicarse). MINREX, Embajada, FAA y Departamento de Estado: 0 por fallo de feed, no por filtro.
+- **Simulación de republicación con el `seen.json` real del repo** (144 entradas, descargado de `raw.githubusercontent.com` a las ~12:41 EST; el bot en vivo seguía publicando mientras se preparaba esto: entre las 12:20 y las 12:41 añadió 9 ítems — 3 de Presidencia, 1 de Cubadebate (Greta) y 5 de Telemundo): **26 ítems** — #Presidencia de Cuba 7, #Granma 13, #Cubadebate 5, #SOUTHCOM 1. De ellos, **25 republicados** (solo a su canal de origen) y **1 fresco** (la foto de Guantánamo a #southcom). **0 copias nuevas a #ataques-militares y 0 a #alertas** (ningún ítem lleva esos destinos). Greta se salta correctamente («Ya estaba en su canal de origen»). En revisión: 1 (el vídeo de Telemundo, sigue en revisión).
+- **Aviso — detección en dry-run (no publicado):** en los dry-runs de esta sesión el bot detectó un KC-135R, matrícula 63-8888, hex AE023C, a ~188–192 mn de la costa de Cuba. Fue solo dry-run; este trabajo no publicó nada. El bot real en GitHub Actions puede publicarlo en su próximo ciclo si sigue dentro del radio.
+- **Aviso — clon del repo:** el intento de clonar el repo a `/tmp` falló por error TLS (`curl 56 GnuTLS recv error`) y una aprobación asociada quedó sin responder; no se reintentó. El `seen.json` real se obtuvo por otra vía pública (`raw.githubusercontent.com`, HTTP 200) y se usó solo para simulaciones locales; no se sube como parte del cambio.
+
+### Limitaciones honestas (actualizadas)
+
+- **La publicación es todo-o-nada por ítem** (comportamiento heredado): si un destino tiene éxito y otro falla, el ítem no se marca como visto y el próximo ciclo lo reintenta, con riesgo teórico de duplicar el destino que sí salió. No hubo fallos de publicación en las ejecuciones reales anteriores. El diseño reduce el riesgo: la republicación no reenvía copias a ataques/alertas y Telemundo no está en la lista.
+- **Los feeds RSS son ventanas cortas**: Presidencia y Cubadebate muestran 10 ítems, Casa Blanca 30. Un ítem que sale del feed ya no se puede republicar (7 ítems en este caso). Un ítem puede también perderse si sale del feed antes de que un ciclo lo vea (le pasó a «Por un fin de año con los ojos, los corazones y los cuerpos en Cuba», publicado en vivo a tiempo por suerte).
+- **El filtro de Telemundo trabaja sobre el slug**, no sobre el artículo: piezas de crisis sin término de crisis en el slug quedan fuera (ver lista arriba). Es el precio de bloquear las noticias locales ajenas.
+- **SOUTHCOM por DVIDS incluye imágenes y series de fotos** como ítems separados; en el futuro podrían publicarse varias imágenes parecidas.
+- **El vídeo de Telemundo sin texto** («en video asi se vio el ataque de estados unidos en cuba») sigue en revisión y no se publica vacío.
+
+### Archivos cambiados (listos para re-subir al repo)
+
+- `src/filter.js` (filtros `cuba-crisis` y `none`; `isRealAttack` estrecha; `isBroadAttack` con lista congelada `attackOld`)
+- `src/index.js` (`resolveDestinations` con doble ruta; `--republish` / `REPUBLISH_SOURCES`; republicados solo a origen con salto de lo que ya estaba en origen; cortafuegos de fecha en los ciclos; desglose dry-run por canal con ataques reales y republicados)
+- `config/sources.json` (versión 3: Telemundo `cuba-crisis`; SOUTHCOM URL unidad 327 y filtro `none`; `keywords.crisis` ampliada; `keywords.attackOld` congelada; `keywords.attackReal`, `keywords.attackExclude`, `keywords.attackCapture`, `keywords.attackLeaders`; `faa` en `cubaUs`; descripción de #ataques-militares actualizada)
+- `.github/workflows/poll.yml` (entrada `republish_sources`; rama de republicación; `--since 2026-12-28` en la rama normal)
+- `tests/test-filters.js` (nuevo: 57 pruebas)
+- `.env.example` (`REPUBLISH_SOURCES` documentada)
+- `README.md` y `REPORT.md` (este informe)
+- Sin tocar: el token (no está en ningún archivo); `data/seen.json` local (copia para simulación, no se sube); `.env` (token placeholder, no se sube).
