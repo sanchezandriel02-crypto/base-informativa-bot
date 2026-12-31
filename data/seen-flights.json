@@ -36,11 +36,11 @@
     "source": "adsb.lol"
   },
   "ae06e5": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798737896523,
     "lastSeen": 1798737896523,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "GTMO845",
     "registration": "163845",
     "type": "BE20",
