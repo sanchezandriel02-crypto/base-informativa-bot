@@ -1,32 +1,48 @@
 # Base Informativa — bot de Discord
 
-Bot que publica en el servidor de Discord «Base Informativa» **solo comunicados oficiales sobre Cuba**, desde una **lista cerrada (allowlist)** de fuentes oficiales de Cuba y de Estados Unidos. Nada de cuentas no oficiales, nada de reenvíos de terceros: cada publicación lleva la fuente, el enlace original y la hora.
+Bot que publica en el servidor de Discord «Base Informativa» **solo comunicados oficiales sobre Cuba**, desde una **lista cerrada (allowlist)** de fuentes oficiales de Cuba y de Estados Unidos. Nada de cuentas no oficiales, nada de reenvíos de terceros: cada publicación lleva **el texto completo de la noticia escrito en el canal** y, debajo, un botón **«Verificar»** que abre la fuente original (sin enlaces visibles en el mensaje).
 
 ## Cómo funciona
 
 1. Cada `POLL_INTERVAL_MINUTES` (15 por defecto) el bot revisa los feeds de `config/sources.json`.
 2. De cada fuente solo pasan los ítems que mencionan Cuba. Para Granma y Cubadebate se exige además el tema Cuba-EEUU (para no inundar el canal con deporte o cultura).
-3. Los ítems urgentes (ataque, sanciones, bloqueo, evacuación, cierre del espacio aéreo, etc.) se publican también en **#alertas**.
-4. No hay duplicados: lo publicado queda en `data/seen.json`. En la **primera ejecución** el bot marca lo actual como visto **sin publicar** (para no inundar los canales); con `--backfill N` publica hasta N recientes por fuente si se quiere estrenar con contenido. Con `--backfill N --since 2026-12-28` publica solo lo de esa fecha en adelante (backfill del 28 al 31 de diciembre de 2026: ver `BACKFILL-2026-12-31.md`).
+3. Cada fuente publica en **su propio canal** (por ejemplo, Granma en #granma, Telemundo 51 en #telemundo-51). Los ítems sobre **ataques militares** relacionados con Cuba van a **#ataques-militares** como canal principal (detección por palabras clave, `keywords.attack`). Los ítems urgentes (ataque, sanciones, bloqueo, evacuación, cierre del espacio aéreo, etc.) se publican también en **#alertas**.
+4. No hay duplicados: lo publicado queda en `data/seen.json`. En la **primera ejecución** el bot marca lo actual como visto **sin publicar** (para no inundar los canales); con `--backfill N` publica hasta N recientes por fuente si se quiere estrenar con contenido. Con `--backfill N --since 2026-12-28` publica solo lo de esa fecha en adelante (backfill del 28 al 31 de diciembre de 2026: 131 ítems, 100 a #ataques-militares, 93 copias a #alertas; ver `BACKFILL-2026-12-31.md` y el informe).
 5. Si una fuente falla en un ciclo, queda registrado en el log y se reintenta en el siguiente; el resto sigue funcionando.
 6. **Vuelos militares:** en cada ciclo consulta OpenSky Network y, si hay un avión con indicativo militar dentro de 200 millas náuticas de Cuba, lo avisa una sola vez en **#vuelos-militares** (con indicativo, altitud, velocidad, posición y enlace de seguimiento). Lo ya avisado queda en `data/seen-flights.json` (se vuelve a avisar si reaparece tras 24 h fuera de la zona).
 
-Canales:
+Canales (uno por fuente; los canales agrupados antiguos #comunicados-cuba, #eeuu-cuba y #prensa-verificada se borraron):
 
 | Canal | Contenido |
 |---|---|
-| `#comunicados-cuba` | Gobierno cubano: Presidencia, MINREX, Granma, Cubadebate |
-| `#eeuu-cuba` | Gobierno de EEUU + fuentes militares oficiales (Casa Blanca, Departamento de Estado, Embajada en La Habana, FAA, DVIDS/SOUTHCOM) |
-| `#prensa-verificada` | Telemundo 51 |
+| `#presidencia-cuba` | Presidencia de Cuba |
+| `#minrex` | Cancillería de Cuba (MINREX) |
+| `#granma` | Granma (periódico oficial) |
+| `#cubadebate` | Cubadebate |
+| `#casa-blanca-noticias` | Casa Blanca — Noticias |
+| `#casa-blanca-acciones` | Casa Blanca — Acciones presidenciales |
+| `#departamento-de-estado` | Departamento de Estado de EEUU |
+| `#embajada-eeuu-habana` | Embajada de EEUU en La Habana |
+| `#faa` | FAA (Administración Federal de Aviación) |
+| `#dvids` | DVIDS — Noticias del Departamento de Defensa |
+| `#southcom` | Comando Sur de EEUU (SOUTHCOM) vía DVIDS |
+| `#telemundo-51` | Telemundo 51 |
+| `#ataques-militares` | Ataques militares relacionados con Cuba (desvío por palabras clave) |
 | `#alertas` | Copia de los comunicados urgentes |
 | `#vuelos-militares` | Aviones militares cerca de Cuba (OpenSky) — **canal por crear**; sin su ID en `CHANNEL_VUELOS_MILITARES` el bot salta los avisos sin fallar |
+
+## Formato de publicación
+
+Cada noticia se publica como un **embed de solo texto** (título, con 🚨 si es urgente; el cuerpo completo de la noticia escrito; al pie solo «Fuente: X · Publicado: fecha (ET)») y, debajo, un **botón «Verificar»** que abre la fuente original. **Ningún enlace visible** en el mensaje: ni la URL ni un «leer más» con enlace. Si el texto supera ~3.800 caracteres se divide en varios mensajes seguidos (hasta 5 partes, ~19.000 caracteres); si aún sobra, el último trozo se corta con « …» y el pie añade «texto completo en la fuente». Nada se inventa: todo el texto sale de la fuente.
+
+El cuerpo sale del RSS cuando trae contenido suficiente; si es corto (<800 caracteres) o vacío, el bot descarga la página del artículo y extrae el texto principal (JSON-LD → párrafos de `<article>` → `og:description`). Los vídeos de Telemundo 51 no tienen artículo de texto: se publica su `og:description`. Si tras RSS + página no hay texto legible, el ítem queda **en revisión** (no se publica vacío y no se marca como visto; se reintenta en el próximo ciclo).
 
 ## Requisitos
 
 - Node.js 18 o superior.
 - El token del bot «Base Informativa» (se copia de la página del Bot en el Portal de Desarrolladores de Discord; **nunca** se sube a git ni se comparte por chat).
-- El bot invitado al servidor «Base Informativa» con permisos: Ver canales, Enviar mensajes, Insertar enlaces y Gestionar canales.
-- Los IDs del servidor y de los 4 canales (en Discord: Ajustes → Avanzado → activar Modo desarrollador; clic derecho en el servidor/canal → Copiar ID).
+- El bot invitado al servidor «Base Informativa» con permisos: Ver canales, Enviar mensajes, Insertar enlaces y Gestionar canales (para la limpieza única de los canales, ver abajo, hace falta además **Gestionar mensajes**).
+- Los IDs del servidor y de los canales (en Discord: Ajustes → Avanzado → activar Modo desarrollador; clic derecho en el servidor/canal → Copiar ID).
 
 ## Hosting gratis con GitHub Actions (recomendado, 0 USD)
 
@@ -38,12 +54,26 @@ El bot corre solo, cada 15 minutos, en GitHub Actions. Sin VPS, sin pagar nada. 
 
 1. **Cuenta gratuita de GitHub** (si no tiene una): crearla en https://github.com/signup (gratis; pide correo y contraseña). Si ya tiene sesión iniciada, se usa esa cuenta.
 2. **Crear el repositorio** `base-informativa-bot` (público, recomendado) y subir esta carpeta (con `git push` o desde la web de GitHub con «upload files»). No subas el `.env` (está en `.gitignore`).
-3. **Poner el token como secreto** (el agente principal lo hace por navegador, nunca por chat): en el repo, **Settings → Secrets and variables → Actions → New repository secret**, nombre exacto: `DISCORD_TOKEN`, valor: el token del bot copiado de la página del Bot del Portal de Desarrolladores. Los IDs del servidor y de los 4 canales ya vienen como valores por defecto en el workflow; si cambian, se ponen como **Variables** del repo (`GUILD_ID`, `CHANNEL_COMUNICADOS_CUBA`, `CHANNEL_EEUU_CUBA`, `CHANNEL_PRENSA`, `CHANNEL_ALERTAS`, `CHANNEL_VUELOS_MILITARES`) en el mismo apartado.
+3. **Poner el token como secreto** (el agente principal lo hace por navegador, nunca por chat): en el repo, **Settings → Secrets and variables → Actions → New repository secret**, nombre exacto: `DISCORD_TOKEN`, valor: el token del bot copiado de la página del Bot del Portal de Desarrolladores. Los IDs del servidor y de #alertas ya vienen como valores por defecto en el workflow; los IDs de los canales por fuente y de #ataques-militares y #vuelos-militares se ponen como **Variables** del repo (`GUILD_ID`, `CHANNEL_PRESIDENCIA_CUBA`, `CHANNEL_MINREX`, `CHANNEL_GRANMA`, `CHANNEL_CUBADEBATE`, `CHANNEL_CASA_BLANCA_NOTICIAS`, `CHANNEL_CASA_BLANCA_ACCIONES`, `CHANNEL_DEPARTAMENTO_ESTADO`, `CHANNEL_EMBAJADA_HABANA`, `CHANNEL_FAA`, `CHANNEL_DVIDS`, `CHANNEL_SOUTHCOM`, `CHANNEL_TELEMUNDO51`, `CHANNEL_ATAQUES`, `CHANNEL_ALERTAS`, `CHANNEL_VUELOS_MILITARES`) en el mismo apartado. Si el canal de una fuente no está configurado, sus ítems fallan al publicar y se reintentan en el próximo ciclo; el resto sigue funcionando.
 4. **(Opcional, recomendado) Cuenta gratuita de OpenSky** para los vuelos militares: crearla en https://opensky-network.org/ (gratis) y añadir dos secretos: `OPENSKY_CLIENT_ID` y `OPENSKY_CLIENT_SECRET`. Sin ellos el bot usa el modo anónimo (400 créditos/día; la zona de Cuba cuesta 3 por consulta, 288/día), que funciona pero en GitHub la IP es compartida y la cuota anónima puede agotarse.
-5. **Primera ejecución:** pestaña **Actions** del repo → workflow «Base Informativa — revisión cada 15 minutos» → **Run workflow**. La primera ejecución publica el backfill del 28 al 31 de diciembre (132 ítems + 55 copias a #alertas; ver `BACKFILL-2026-12-31.md`) y a partir de ahí cada 15 minutos solo lo nuevo. Si no se ejecuta a mano, la primera ejecución programada hace lo mismo sola.
+5. **Primera ejecución:** pestaña **Actions** del repo → workflow «Base Informativa — revisión cada 15 minutos» → **Run workflow**. La primera ejecución publica el backfill del 28 al 31 de diciembre (131 ítems con el formato nuevo + 93 copias a #alertas, 308 mensajes en total; ver `BACKFILL-2026-12-31.md`) y a partir de ahí cada 15 minutos solo lo nuevo. Si no se ejecuta a mano, la primera ejecución programada hace lo mismo sola.
 6. **Verificar:** en Discord deben aparecer los mensajes en los canales; en GitHub, el log de la ejecución en Actions y un commit «Bot: actualizar vistos…».
 
 **Notas:** el cron solo corre en la rama por defecto (`main`) y puede retrasarse unos minutos cuando GitHub tiene carga. GitHub desactiva los workflows programados en repos sin actividad 60 días; el workflow escribe `data/last-run.json` una vez al día (heartbeat) para evitarlo. Si una ejecución falla, el siguiente ciclo lo reintenta (lo publicado queda guardado; lo que falló al publicar no se marca como visto).
+
+## Limpieza única y republicación del backfill (solo una vez)
+
+La primera ejecución publicó el backfill en el formato antiguo (solo título + enlace) en los canales agrupados. Para dejarlo con el formato nuevo (texto completo + botón Verificar) y los canales por fuente, **una sola vez**:
+
+1. Crear los 13 canales nuevos en Discord y poner sus IDs como variables del repo (ver paso 3).
+2. Re-invitar al bot añadiendo «Gestionar mensajes»: `https://discord.com/oauth2/authorize?client_id=1588128320007184407&permissions=27664&scope=bot` (27664 = 19472 actuales + 8192). Sin ese permiso el bot no puede borrar mensajes.
+3. Borrar los 3 canales agrupados antiguos en Discord (#comunicados-cuba, #eeuu-cuba, #prensa-verificada): al borrar un canal se borran todos sus mensajes a la vez.
+4. Subir el código nuevo al repo (incluidos `scripts/purge-channels.js` y `.github/workflows/purge.yml`).
+5. Correr la limpieza: Actions → «Limpiar canales (una sola vez)» → Run workflow. Borra todos los mensajes de #alertas y de #vuelos-militares si tuviera algo. Es manual y sin cron: **no se vuelve a limpiar**; las publicaciones nuevas simplemente se añaden. Después de usarlo se pueden borrar `purge.yml` y `scripts/purge-channels.js`.
+6. Resetear `data/seen.json` en el repo (vaciarlo o borrarlo desde la web de GitHub). Es imprescindible: sin esto el bot salta los ítems ya vistos y no republica nada.
+7. Republicar: Actions → «Publicar noticias (Base Informativa)» → Run workflow → `backfill` = 150 (y `since` = 2026-12-28).
+
+**Orden:** purgar y borrar los canales viejos PRIMERO, y resetear `seen.json` DESPUÉS (si se resetea antes, la siguiente ejecución programada republicaría en canales aún sucios).
 
 ## Instalación en el VPS (alternativa, si ya tienes uno)
 
@@ -65,7 +95,7 @@ sudo -u baseinformativa npm install --omit=dev
 
 # 4. Configuración
 sudo -u baseinformativa cp .env.example .env
-sudo nano .env   # rellenar DISCORD_TOKEN, GUILD_ID y los 4 CHANNEL_*
+sudo nano .env   # rellenar DISCORD_TOKEN, GUILD_ID y los CHANNEL_* (uno por fuente)
 sudo chmod 600 .env
 
 # 5. Prueba en seco (no publica nada, solo muestra lo que publicaría)
@@ -114,7 +144,7 @@ Edita `config/sources.json` (con el bot parado, luego `sudo systemctl restart ba
   "type": "rss | sitemap | rsshub",
   "url": "https://.../feed/",
   "site": "https://.../",
-  "channel": "comunicados-cuba | eeuu-cuba | prensa-verificada",
+  "channel": "presidencia-cuba | minrex | granma | cubadebate | casa-blanca-noticias | casa-blanca-acciones | departamento-de-estado | embajada-eeuu-habana | faa | dvids | southcom | telemundo-51",
   "filter": "cuba | cuba-us",
   "enabled": true,
   "verified": false,
@@ -122,12 +152,14 @@ Edita `config/sources.json` (con el bot parado, luego `sudo systemctl restart ba
 }
 ```
 
+- `channel` es el canal propio de la fuente (uno por fuente; los canales agrupados antiguos ya no existen). Si el canal no está configurado, los ítems de esa fuente fallan al publicar y se reintentan en el próximo ciclo.
+
 - `type: "rss"` — RSS directo del sitio oficial (lo preferido).
 - `type: "sitemap"` — sitemap del sitio, cuando su RSS está vacío (así está Telemundo 51).
 - `type: "rsshub"` — puente RSSHub; **desactivado por defecto**: la instancia pública no es fiable para X/Instagram/Facebook.
 - `filter: "cuba"` — basta con mencionar Cuba. `filter: "cuba-us"` — además debe mencionar EEUU o política exterior.
 - Para **quitar** una fuente: pon `"enabled": false` (no la borres: queda documentada).
-- Para **cambiar los filtros**: edita `keywords` en el mismo archivo (`cuba`, `cubaUs`, `urgent`). La comparación ignora mayúsculas, acentos, espacios y puntuación («EE. UU.» = «EEUU»).
+- Para **cambiar los filtros**: edita `keywords` en el mismo archivo (`cuba`, `cubaUs`, `urgent`, `attack`). La comparación ignora mayúsculas, acentos, espacios y puntuación («EE. UU.» = «EEUU»). Los ítems que coinciden con `attack` van a #ataques-militares como canal principal; los que coinciden con `urgent` se copian además a #alertas.
 - Para **cambiar el intervalo**: `POLL_INTERVAL_MINUTES` en `.env`.
 
 ## Comandos útiles
