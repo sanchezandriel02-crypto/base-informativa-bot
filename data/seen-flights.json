@@ -164,19 +164,19 @@
   "ae2237": {
     "status": "in-zone",
     "firstSeen": 1798834999211,
-    "lastSeen": 1798834999211,
+    "lastSeen": 1798837222002,
     "goneAt": null,
     "missedCycles": 0,
     "callsign": "C2301",
     "registration": "2301",
     "type": "CN35",
     "model": "Tipo CN35",
-    "lat": 25.276329,
-    "lon": -80.085513,
+    "lat": 25.874222,
+    "lon": -80.278965,
     "altFt": 1325,
-    "speedKt": 137,
-    "track": 43,
-    "distNm": 144,
+    "speedKt": 155,
+    "track": 270,
+    "distNm": 173,
     "source": "adsb.lol"
   }
 }
