@@ -90,11 +90,11 @@
     "source": "adsb.lol"
   },
   "e40090": {
-    "status": "gone-pending",
+    "status": "gone",
     "firstSeen": 1798760288397,
     "lastSeen": 1798760288397,
-    "goneAt": null,
-    "missedCycles": 1,
+    "goneAt": 1798765879818,
+    "missedCycles": 2,
     "callsign": "IWY774",
     "registration": "TEST",
     "type": "E170",
