@@ -18,11 +18,11 @@
     "source": "adsb.lol"
   },
   "ae2689": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798772342642,
     "lastSeen": 1798772342642,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "C6551",
     "registration": "6551",
     "type": "AS65",
@@ -105,6 +105,24 @@
     "speedKt": 263,
     "track": 295,
     "distNm": 136.3,
+    "source": "adsb.lol"
+  },
+  "ae63c4": {
+    "status": "in-zone",
+    "firstSeen": 1798775447348,
+    "lastSeen": 1798775447348,
+    "goneAt": null,
+    "missedCycles": 0,
+    "callsign": "SHELL75",
+    "registration": "21-46088",
+    "type": "B762",
+    "model": "Tipo B762",
+    "lat": 19.09845,
+    "lon": -74.465577,
+    "altFt": 29000,
+    "speedKt": 362,
+    "track": 227,
+    "distNm": 71.1,
     "source": "adsb.lol"
   }
 }
