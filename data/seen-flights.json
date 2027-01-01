@@ -142,5 +142,23 @@
     "track": 163,
     "distNm": 126.9,
     "source": "adsb.lol"
+  },
+  "ae04cc": {
+    "status": "in-zone",
+    "firstSeen": 1798810012764,
+    "lastSeen": 1798810012764,
+    "goneAt": null,
+    "missedCycles": 0,
+    "callsign": "",
+    "registration": "62-3499",
+    "type": "K35R",
+    "model": "KC-135R Stratotanker",
+    "lat": 25.879211,
+    "lon": -80.037111,
+    "altFt": 24000,
+    "speedKt": 436,
+    "track": 306,
+    "distNm": 177.9,
+    "source": "adsb.lol"
   }
 }
