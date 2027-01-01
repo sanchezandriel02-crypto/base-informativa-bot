@@ -162,21 +162,21 @@
     "source": "adsb.lol"
   },
   "ae2237": {
-    "status": "gone",
-    "firstSeen": 1798818545509,
-    "lastSeen": 1798818545509,
-    "goneAt": 1798823725841,
-    "missedCycles": 2,
+    "status": "in-zone",
+    "firstSeen": 1798834999211,
+    "lastSeen": 1798834999211,
+    "goneAt": null,
+    "missedCycles": 0,
     "callsign": "C2301",
     "registration": "2301",
     "type": "CN35",
     "model": "Tipo CN35",
-    "lat": 25.433163,
-    "lon": -80.454176,
-    "altFt": 900,
-    "speedKt": 99,
-    "track": 50,
-    "distNm": 144.9,
+    "lat": 25.276329,
+    "lon": -80.085513,
+    "altFt": 1325,
+    "speedKt": 137,
+    "track": 43,
+    "distNm": 144,
     "source": "adsb.lol"
   }
 }
