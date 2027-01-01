@@ -162,11 +162,11 @@
     "source": "adsb.lol"
   },
   "ae2237": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798834999211,
     "lastSeen": 1798837222002,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "C2301",
     "registration": "2301",
     "type": "CN35",
