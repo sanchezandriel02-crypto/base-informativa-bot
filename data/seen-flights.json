@@ -18,11 +18,11 @@
     "source": "adsb.lol"
   },
   "ae2689": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798813054671,
     "lastSeen": 1798815862231,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "C6551",
     "registration": "6551",
     "type": "AS65",
@@ -159,6 +159,24 @@
     "speedKt": 436,
     "track": 306,
     "distNm": 177.9,
+    "source": "adsb.lol"
+  },
+  "ae2237": {
+    "status": "in-zone",
+    "firstSeen": 1798818545509,
+    "lastSeen": 1798818545509,
+    "goneAt": null,
+    "missedCycles": 0,
+    "callsign": "C2301",
+    "registration": "2301",
+    "type": "CN35",
+    "model": "Tipo CN35",
+    "lat": 25.433163,
+    "lon": -80.454176,
+    "altFt": 900,
+    "speedKt": 99,
+    "track": 50,
+    "distNm": 144.9,
     "source": "adsb.lol"
   }
 }
