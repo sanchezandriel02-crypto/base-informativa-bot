@@ -18,11 +18,11 @@
     "source": "adsb.lol"
   },
   "ae2689": {
-    "status": "gone-pending",
+    "status": "gone",
     "firstSeen": 1798772342642,
     "lastSeen": 1798772342642,
-    "goneAt": null,
-    "missedCycles": 1,
+    "goneAt": 1798778667025,
+    "missedCycles": 2,
     "callsign": "C6551",
     "registration": "6551",
     "type": "AS65",
@@ -108,11 +108,11 @@
     "source": "adsb.lol"
   },
   "ae63c4": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798775447348,
     "lastSeen": 1798775447348,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "SHELL75",
     "registration": "21-46088",
     "type": "B762",
