@@ -108,11 +108,11 @@
     "source": "adsb.lol"
   },
   "ae63c4": {
-    "status": "gone-pending",
+    "status": "gone",
     "firstSeen": 1798848935231,
     "lastSeen": 1798848935231,
-    "goneAt": null,
-    "missedCycles": 1,
+    "goneAt": 1798855632928,
+    "missedCycles": 2,
     "callsign": "SHELL20",
     "registration": "21-46088",
     "type": "B762",
@@ -177,6 +177,24 @@
     "speedKt": 155,
     "track": 270,
     "distNm": 173,
+    "source": "adsb.lol"
+  },
+  "ae0384": {
+    "status": "in-zone",
+    "firstSeen": 1798855632928,
+    "lastSeen": 1798855632928,
+    "goneAt": null,
+    "missedCycles": 0,
+    "callsign": "",
+    "registration": "59-1458",
+    "type": "K35R",
+    "model": "KC-135R Stratotanker",
+    "lat": 26.286937,
+    "lon": -81.562837,
+    "altFt": 19000,
+    "speedKt": 386,
+    "track": 152,
+    "distNm": 189.6,
     "source": "adsb.lol"
   }
 }
