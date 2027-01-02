@@ -180,11 +180,11 @@
     "source": "adsb.lol"
   },
   "ae0384": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798881904323,
     "lastSeen": 1798881904323,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "",
     "registration": "59-1458",
     "type": "K35R",
@@ -198,11 +198,11 @@
     "source": "adsb.lol"
   },
   "ae023c": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798881904323,
     "lastSeen": 1798881904323,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "",
     "registration": "63-8888",
     "type": "K35R",
