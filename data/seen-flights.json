@@ -234,11 +234,11 @@
     "source": "adsb.lol"
   },
   "ae0143": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798889734703,
     "lastSeen": 1798889734703,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "",
     "registration": "58-0035",
     "type": "K35R",
