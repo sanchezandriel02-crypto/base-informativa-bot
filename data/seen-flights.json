@@ -180,11 +180,11 @@
     "source": "adsb.lol"
   },
   "ae0384": {
-    "status": "gone-pending",
+    "status": "gone",
     "firstSeen": 1798881904323,
     "lastSeen": 1798881904323,
-    "goneAt": null,
-    "missedCycles": 1,
+    "goneAt": 1798885960700,
+    "missedCycles": 2,
     "callsign": "",
     "registration": "59-1458",
     "type": "K35R",
@@ -198,11 +198,11 @@
     "source": "adsb.lol"
   },
   "ae023c": {
-    "status": "gone-pending",
+    "status": "gone",
     "firstSeen": 1798881904323,
     "lastSeen": 1798881904323,
-    "goneAt": null,
-    "missedCycles": 1,
+    "goneAt": 1798885960700,
+    "missedCycles": 2,
     "callsign": "",
     "registration": "63-8888",
     "type": "K35R",
@@ -213,6 +213,24 @@
     "speedKt": 528,
     "track": 129,
     "distNm": 195.4,
+    "source": "adsb.lol"
+  },
+  "ae04c5": {
+    "status": "in-zone",
+    "firstSeen": 1798885960700,
+    "lastSeen": 1798885960700,
+    "goneAt": null,
+    "missedCycles": 0,
+    "callsign": "",
+    "registration": "59-1476",
+    "type": "K35R",
+    "model": "KC-135R Stratotanker",
+    "lat": 25.475371,
+    "lon": -79.094084,
+    "altFt": 28000,
+    "speedKt": 437,
+    "track": 304,
+    "distNm": 180.9,
     "source": "adsb.lol"
   }
 }
