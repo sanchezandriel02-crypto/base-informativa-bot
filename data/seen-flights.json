@@ -180,11 +180,11 @@
     "source": "adsb.lol"
   },
   "ae0384": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798855632928,
     "lastSeen": 1798855632928,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "",
     "registration": "59-1458",
     "type": "K35R",
