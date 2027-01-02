@@ -108,11 +108,11 @@
     "source": "adsb.lol"
   },
   "ae63c4": {
-    "status": "in-zone",
+    "status": "gone-pending",
     "firstSeen": 1798848935231,
     "lastSeen": 1798848935231,
     "goneAt": null,
-    "missedCycles": 0,
+    "missedCycles": 1,
     "callsign": "SHELL20",
     "registration": "21-46088",
     "type": "B762",
